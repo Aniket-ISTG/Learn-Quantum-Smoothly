@@ -147,7 +147,7 @@ export default function LoginPage() {
 
             {/* Signup */}
             <p className="text-center text-xs text-slate-600 mt-6">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <button
                 type="button"
                 onClick={() => router.push("/signup")}

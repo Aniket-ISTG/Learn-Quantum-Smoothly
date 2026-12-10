@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
+const { simulateCircuit } = require("./circuit");
 
 // ========================================
 // Load environment variables
@@ -247,6 +248,38 @@ async function handleChat(req, res) {
       retryable: true,
     });
   }
+}
+
+// ========================================
+// Circuit Simulation Handler
+// ========================================
+
+async function handleSimulate(req, res) {
+  let body;
+
+  try {
+    body = await readRequestBody(req);
+  } catch {
+    return sendJson(res, 400, {
+      error: "Unable to read request body.",
+      code: "INVALID_REQUEST",
+    });
+  }
+
+  let payload;
+
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return sendJson(res, 400, {
+      error: "Invalid JSON request.",
+      code: "INVALID_JSON",
+    });
+  }
+
+  const result = simulateCircuit(payload);
+
+  return sendJson(res, result.status, result.body);
 }
 
 // ========================================
@@ -1002,6 +1035,22 @@ const server =
             "POST"
         ) {
           return await handleLearningPath(
+            req,
+            res
+          );
+        }
+
+        // ========================================
+        // Circuit simulation endpoint
+        // ========================================
+
+        if (
+          url.pathname ===
+            "/api/circuit/simulate" &&
+          req.method ===
+            "POST"
+        ) {
+          return await handleSimulate(
             req,
             res
           );

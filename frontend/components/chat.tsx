@@ -138,7 +138,7 @@ export default function Chat() {
       const activeRawJson =
         circuitJson ||
         getLiveCircuitJson() ||
-        (typeof window !== "undefined" ? (window as any).__QUIRK_CIRCUIT_JSON__ : null);
+        (typeof window !== "undefined" ? window.__QUIRK_CIRCUIT_JSON__ : null);
 
       let circuitData = circuit;
       if (!circuitData && activeRawJson) {

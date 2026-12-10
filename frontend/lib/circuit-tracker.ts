@@ -1,10 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
+
+declare global {
+  interface Window {
+    __QUIRK_CIRCUIT_JSON__?: string | null;
+    __QUIRK_CIRCUIT__?: unknown;
+  }
+}
 
 // Global cache for client-side synchronous access
 let globalCircuitJson: string | null = null;
 const listeners = new Set<(json: string | null) => void>();
+
+function subscribeLiveCircuit(onChange: () => void): () => void {
+  const listener = () => onChange();
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getServerSnapshot(): string | null {
+  return null;
+}
 
 export interface CircuitSummaryInfo {
   numWires: number;
@@ -19,20 +38,22 @@ export interface CircuitSummaryInfo {
 export function summarizeQuirkCircuit(circuitInput: unknown): CircuitSummaryInfo | null {
   if (!circuitInput) return null;
 
-  let circuit: any = circuitInput;
-  if (typeof circuit === "string") {
+  let parsed: unknown = circuitInput;
+  if (typeof parsed === "string") {
     try {
-      circuit = JSON.parse(circuit);
+      parsed = JSON.parse(parsed);
     } catch {
       return null;
     }
   }
 
-  if (!circuit || !Array.isArray(circuit.cols)) {
+  if (!parsed || typeof parsed !== "object") return null;
+  const circuit = parsed as { cols?: unknown; init?: unknown };
+  if (!Array.isArray(circuit.cols)) {
     return null;
   }
 
-  const cols = circuit.cols;
+  const cols: unknown[] = circuit.cols;
   let maxWires = 0;
   let totalGates = 0;
   const gateTypeSet = new Set<string>();
@@ -56,8 +77,8 @@ export function summarizeQuirkCircuit(circuitInput: unknown): CircuitSummaryInfo
       } else if (typeof gate === "string") {
         targetGate = gate;
         gateTypeSet.add(gate);
-      } else if (gate && typeof gate === "object" && gate.id) {
-        gateTypeSet.add(gate.id);
+      } else if (typeof gate === "object" && gate !== null && typeof (gate as { id?: unknown }).id === "string") {
+        gateTypeSet.add((gate as { id: string }).id);
       }
     }
 
@@ -101,11 +122,11 @@ export function summarizeQuirkCircuit(circuitInput: unknown): CircuitSummaryInfo
 export function setLiveCircuit(jsonText: string | null) {
   globalCircuitJson = jsonText;
   if (typeof window !== "undefined") {
-    (window as any).__QUIRK_CIRCUIT_JSON__ = jsonText;
+    window.__QUIRK_CIRCUIT_JSON__ = jsonText;
     try {
-      (window as any).__QUIRK_CIRCUIT__ = jsonText ? JSON.parse(jsonText) : null;
+      window.__QUIRK_CIRCUIT__ = jsonText ? JSON.parse(jsonText) : null;
     } catch {
-      (window as any).__QUIRK_CIRCUIT__ = null;
+      window.__QUIRK_CIRCUIT__ = null;
     }
   }
 
@@ -123,8 +144,8 @@ export function setLiveCircuit(jsonText: string | null) {
  */
 export function getLiveCircuitJson(): string | null {
   if (globalCircuitJson) return globalCircuitJson;
-  if (typeof window !== "undefined" && (window as any).__QUIRK_CIRCUIT_JSON__) {
-    return (window as any).__QUIRK_CIRCUIT_JSON__;
+  if (typeof window !== "undefined" && window.__QUIRK_CIRCUIT_JSON__) {
+    return window.__QUIRK_CIRCUIT_JSON__;
   }
   return null;
 }
@@ -132,7 +153,7 @@ export function getLiveCircuitJson(): string | null {
 /**
  * Gets the current parsed circuit object synchronously.
  */
-export function getLiveCircuit(): any | null {
+export function getLiveCircuit(): unknown {
   const json = getLiveCircuitJson();
   if (!json) return null;
   try {
@@ -155,36 +176,7 @@ export function getLiveCircuitSummary(): string | null {
  * React hook for components to subscribe to live circuit modifications.
  */
 export function useLiveCircuit() {
-  const [circuitJson, setCircuitJsonState] = useState<string | null>(() => getLiveCircuitJson());
-
-  useEffect(() => {
-    // Initial check from window
-    const initial = getLiveCircuitJson();
-    if (initial !== circuitJson) {
-      setCircuitJsonState(initial);
-    }
-
-    const onTrackerUpdate = (updatedJson: string | null) => {
-      setCircuitJsonState(updatedJson);
-    };
-
-    listeners.add(onTrackerUpdate);
-
-    // Also listen to window CustomEvent for events dispatched from Vanilla Quirk (exports.js)
-    const onWindowEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{ jsonText?: string }>;
-      const newJson = customEvent.detail?.jsonText ?? getLiveCircuitJson();
-      globalCircuitJson = newJson;
-      setCircuitJsonState(newJson);
-    };
-
-    window.addEventListener("quirk-circuit-change", onWindowEvent);
-
-    return () => {
-      listeners.delete(onTrackerUpdate);
-      window.removeEventListener("quirk-circuit-change", onWindowEvent);
-    };
-  }, []);
+  const circuitJson = useSyncExternalStore(subscribeLiveCircuit, getLiveCircuitJson, getServerSnapshot);
 
   const parsedCircuit = circuitJson ? (() => {
     try {

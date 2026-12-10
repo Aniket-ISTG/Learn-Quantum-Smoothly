@@ -1,37 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
-import { useState } from "react";
 import { PlatformHeader } from "@/components/platform/header";
-import { setLiveCircuit } from "@/lib/circuit-tracker";
-
-const QuirkCircuit = dynamic(
-  () => import("@/components/quantum/quirk-circuit").then((mod) => mod.QuirkCircuit),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-[680px] w-full items-center justify-center bg-white text-slate-500">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent" />
-          <p className="text-sm font-medium">Loading Quantum Playground...</p>
-        </div>
-      </div>
-    ),
-  }
-);
+import { CircuitBuilder } from "@/components/circuit-builder/circuit-builder";
 
 export default function PlaygroundPage() {
-  const [quirkReloadKey, setQuirkReloadKey] = useState(0);
-  const [isQuirkLoading, setIsQuirkLoading] = useState(false);
-
-  const handleAdvancedGatesChange = () => {
-    setIsQuirkLoading(true);
-    setTimeout(() => {
-      setQuirkReloadKey((value) => value + 1);
-    }, 0);
-  };
-
   return (
     <main className="lab-grid min-h-screen w-full max-w-full overflow-x-hidden bg-[#f8fbff] text-slate-900">
       <PlatformHeader />
@@ -57,24 +30,8 @@ export default function PlaygroundPage() {
           </Link>
         </div>
 
-        <div className="relative w-full min-w-0 max-w-full overflow-visible rounded-2xl border border-cyan-100 bg-white shadow-[0_8px_32px_rgba(6,182,212,0.08)]">
-          {isQuirkLoading && (
-            <div className="absolute inset-0 z-50 flex h-[680px] items-center justify-center bg-white/90 text-slate-500 backdrop-blur-[1px]">
-              <div className="flex flex-col items-center gap-2">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent" />
-                <p className="text-sm font-medium">Loading Quantum Playground...</p>
-              </div>
-            </div>
-          )}
-
-          <QuirkCircuit
-            key={quirkReloadKey}
-            onCircuitChange={(circuitJson) => {
-              setLiveCircuit(circuitJson);
-            }}
-            onAdvancedGatesChanged={handleAdvancedGatesChange}
-            onReady={() => setIsQuirkLoading(false)}
-          />
+        <div className="w-full min-w-0 max-w-full overflow-visible rounded-2xl border border-cyan-100 bg-white shadow-[0_8px_32px_rgba(6,182,212,0.08)]">
+          <CircuitBuilder />
         </div>
       </section>
     </main>

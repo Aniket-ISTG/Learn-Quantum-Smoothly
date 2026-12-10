@@ -4,3 +4,8 @@
 
 node_modules/
 .next/
+
+# CCGU workflow
+CCGU-Workflow-main/
+.claude/
+.ccgu/
