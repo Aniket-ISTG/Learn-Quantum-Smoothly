@@ -1,4 +1,28 @@
+const { parseRequest } = require("../circuit/parse");
+const { CircuitError } = require("../circuit/errors");
+
+/** Quirk `{cols, init?}` circuits go through the engine parser; an engine error is one high issue. */
+function validateQuirkCircuit(circuit) {
+  try {
+    const payload = { circuit: { cols: circuit.cols } };
+    if (circuit.init !== undefined) payload.circuit.init = circuit.init;
+    if (circuit.qubits !== undefined) payload.qubits = circuit.qubits;
+    parseRequest(payload);
+    return [];
+  } catch (err) {
+    if (!(err instanceof CircuitError)) throw err;
+    return [{
+      type: "validation",
+      severity: "high",
+      message: err.message,
+      explanation: "The circuit engine rejected this circuit, so it cannot be simulated.",
+      suggestion: "Fix the gate or wire named in the message and try again.",
+    }];
+  }
+}
+
 function validateCircuit(circuit) {
+  if (circuit && Array.isArray(circuit.cols)) return validateQuirkCircuit(circuit);
   const issues = [];
 
   if (!Number.isInteger(circuit.qubits) || circuit.qubits < 1 || circuit.qubits > 10) {
@@ -11,7 +35,7 @@ function validateCircuit(circuit) {
     });
   }
 
-  circuit.moments.forEach((moment, momentIndex) => {
+  (Array.isArray(circuit.moments) ? circuit.moments : []).forEach((moment, momentIndex) => {
     moment.forEach((gate) => {
       if (gate.target < 0 || gate.target >= circuit.qubits) {
         issues.push({
@@ -47,7 +71,7 @@ function validateCircuit(circuit) {
 }
 
 function hasHadamardThenCnot(circuit) {
-  const flat = circuit.moments.flat();
+  const flat = (Array.isArray(circuit.moments) ? circuit.moments : []).flat();
   return flat.some((gate) => gate.type === "H") && flat.some((gate) => gate.type === "CNOT");
 }
 

@@ -20,19 +20,19 @@ export function CircuitWire({ wire, init, onCycleInit }: CircuitWireProps) {
         className="flex shrink-0 items-center gap-2 pr-2"
         style={{ width: LABEL_PX }}
       >
-        <span className="font-mono text-[10px] text-cyan-600">q{wire}</span>
+        <span className="font-mono text-[10px] tabular-nums text-fg-faint">q{wire}</span>
         <button
           type="button"
           title="Initial state. Click to cycle."
           aria-label={`q${wire} initial state ${label}. Activate to change.`}
           onClick={() => onCycleInit(wire)}
-          className="rounded-md border border-cyan-200 bg-cyan-50 px-2 py-1 font-mono text-xs text-cyan-700 hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          className="rounded-sm border border-line bg-bg-raised px-2 py-1 font-mono text-caption text-accent hover:border-line-strong"
         >
           {label}
         </button>
       </div>
       <div className="relative flex-1">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-slate-300" />
+        <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
       </div>
     </div>
   );

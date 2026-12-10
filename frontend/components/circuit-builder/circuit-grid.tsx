@@ -102,7 +102,7 @@ export function CircuitGrid({
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-xl bg-white">
+      <div className="overflow-x-auto rounded-md border border-line bg-bg-sunken bg-grid">
         <div
           data-circuit-grid=""
           role="group"
@@ -143,7 +143,7 @@ export function CircuitGrid({
               ))}
               {isEmpty && (
                 <p
-                  className="pointer-events-none z-20 flex items-center pl-3 text-xs text-slate-400"
+                  className="pointer-events-none z-20 flex items-center pl-3 text-caption text-fg-faint"
                   style={{ width: HINT_PX }}
                 >
                   Drag a gate onto a wire, or click a gate then a cell
@@ -153,7 +153,7 @@ export function CircuitGrid({
           </div>
         </div>
       </div>
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-caption text-fg-faint">
         {qubits > 1
           ? `Basis states read q${qubits - 1}…q0; q0 is the rightmost bit.`
           : "Basis states read q0; q0 is the only bit."}

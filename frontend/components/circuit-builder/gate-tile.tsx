@@ -5,10 +5,10 @@ import type { GateTileProps } from "@/lib/circuit-builder/types";
 
 const TONE_CLASSES: Record<NonNullable<GateTileProps["tone"]>, string> = {
   idle: "",
-  armed: "ring-2 ring-cyan-500",
-  selected: "ring-2 ring-cyan-600 ring-offset-1",
-  error: "ring-2 ring-red-400",
-  ghost: "opacity-70 shadow-lg",
+  armed: "border-accent!",
+  selected: "border-accent! glow-accent",
+  error: "border-danger!",
+  ghost: "opacity-80",
 };
 
 const TILE_PX = 40;
@@ -22,8 +22,8 @@ export function GateTile({ gate, span = 1, arg, tone = "idle" }: GateTileProps) 
     <span
       title={title}
       style={{ width: TILE_PX, height }}
-      className={`inline-flex select-none items-center justify-center overflow-hidden rounded-lg border font-semibold ${
-        def.label.length > 3 ? "px-0.5 text-[10px] tracking-tighter" : "text-sm"
+      className={`inline-flex select-none items-center justify-center overflow-hidden rounded-sm font-mono font-semibold ${
+        def.label.length > 3 ? "px-0.5 text-[10px] tracking-tighter" : "text-small"
       } ${FAMILY_CLASSES[def.family]} ${TONE_CLASSES[tone]}`}
     >
       {def.label}

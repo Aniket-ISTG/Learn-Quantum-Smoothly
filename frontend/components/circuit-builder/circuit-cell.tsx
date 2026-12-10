@@ -60,12 +60,12 @@ export function CircuitCell({
   const def = gate ? GATES[gate.gate] : null;
 
   let state = "";
-  if (error) state = "ring-2 ring-red-400";
-  else if (over) state = "bg-cyan-100 ring-2 ring-cyan-500";
-  else if (armed) state = "bg-cyan-50 ring-2 ring-cyan-500";
-  else if (selected) state = "bg-cyan-50 ring-2 ring-cyan-600";
-  else if (!gate && placing) state = "hover:bg-cyan-50";
-  else if (!gate) state = "hover:bg-cyan-50/60";
+  if (error) state = "border border-danger";
+  else if (over) state = "bg-accent/15 border border-accent";
+  else if (armed) state = "bg-accent/10 border border-accent";
+  else if (selected) state = "bg-accent/10";
+  else if (!gate && placing) state = "hover:bg-accent/10";
+  else if (!gate) state = "hover:bg-accent/5";
 
   const source = gate ? sourceProps({ kind: "cell", from: at, gate }) : null;
 
@@ -78,7 +78,7 @@ export function CircuitCell({
       data-cell-wire={at.wire}
       aria-label={`q${at.wire}, column ${at.col + 1}: ${describe(gate)}`}
       aria-pressed={gate ? selected : undefined}
-      className={`relative z-10 flex w-14 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${state} ${dragging ? "opacity-40" : ""}`}
+      className={`relative z-10 flex w-14 items-center justify-center rounded-sm ${state} ${dragging ? "opacity-40" : ""}`}
       style={{
         ...source?.style,
         gridRow: `${at.wire + 1} / span ${span}`,
@@ -98,12 +98,17 @@ export function CircuitCell({
           <span
             title={def.title}
             style={{ width: 44, height: 44 + CELL_PX * (span - 1) }}
-            className={`inline-flex select-none items-center justify-center overflow-hidden rounded-lg border ${FAMILY_CLASSES.display}`}
+            className={`inline-flex select-none items-center justify-center overflow-hidden rounded-sm ${FAMILY_CLASSES.display}`}
           >
             <DisplayReadout gate={gate} display={display} />
           </span>
         ) : (
-          <GateTile gate={gate.gate} span={span} arg={gate.arg} />
+          <GateTile
+            gate={gate.gate}
+            span={span}
+            arg={gate.arg}
+            tone={error ? "error" : selected ? "selected" : "idle"}
+          />
         )
       ) : null}
     </button>

@@ -1,0 +1,133 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import type { Block, LessonId } from "@/content/types";
+import type { QuirkCircuit } from "@/lib/circuit-builder/types";
+import { labHref, setCodeHandoff } from "@/lib/handoff";
+import { cn } from "@/lib/ui/cn";
+import { CircuitBuilder } from "@/components/circuit-builder/circuit-builder";
+import { ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { CodeBlock } from "@/components/ui/code-block";
+import { Markdown, Tex } from "@/components/ui/markdown";
+import { Panel } from "@/components/ui/panel";
+import { ProbabilityBars } from "@/components/viz/probability-bars";
+
+const CALLOUT: Record<"note" | "insight" | "warning", string> = {
+  note: "border-accent",
+  insight: "border-accent-2",
+  warning: "border-warning",
+};
+const CALLOUT_TITLE: Record<"note" | "insight" | "warning", string> = {
+  note: "text-accent",
+  insight: "text-accent-2",
+  warning: "text-warning",
+};
+
+type CircuitBlock = Extract<Block, { kind: "circuit" }>;
+type CodeBlockData = Extract<Block, { kind: "code" }>;
+
+function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: LessonId }) {
+  const [resetKey, setResetKey] = useState(0);
+  const current = useRef<QuirkCircuit>(block.circuit);
+  const [href, setHref] = useState(() => labHref(block.circuit, lessonId));
+
+  const onChange = useCallback(
+    (c: QuirkCircuit) => {
+      current.current = c;
+      setHref(labHref(c, lessonId));
+    },
+    [lessonId],
+  );
+
+  const reset = () => {
+    current.current = block.circuit;
+    setHref(labHref(block.circuit, lessonId));
+    setResetKey((k) => k + 1);
+  };
+
+  return (
+    <Panel
+      title={block.title}
+      actions={
+        <>
+          <Button variant="ghost" size="sm" icon="undo" onClick={reset}>
+            Reset
+          </Button>
+          <ButtonLink href={href} variant="ghost" size="sm" icon="external">
+            Open in lab
+          </ButtonLink>
+        </>
+      }
+      bodyClassName="p-3 space-y-3"
+    >
+      <Markdown>{block.md}</Markdown>
+      <CircuitBuilder
+        key={resetKey}
+        variant="compact"
+        initialCircuit={block.circuit}
+        minQubits={block.qubits}
+        onCircuitChange={onChange}
+      />
+      <div>
+        <p className="text-label text-fg-muted mb-1">Expected</p>
+        <ProbabilityBars
+          series={[{ id: "expected", label: "Expected", values: block.expect }]}
+          ariaLabel={`Expected outcome probabilities for ${block.title}`}
+          height={120}
+        />
+      </div>
+    </Panel>
+  );
+}
+
+function CodePanel({ block }: { block: CodeBlockData }) {
+  return (
+    <div className="space-y-2">
+      {block.md ? <Markdown>{block.md}</Markdown> : null}
+      <CodeBlock code={block.code} language="python" title={block.title} copy />
+      <ButtonLink
+        href="/code"
+        variant="secondary"
+        size="sm"
+        icon="code"
+        onClick={() => setCodeHandoff({ mode: block.framework, source: block.code })}
+      >
+        Open in Code
+      </ButtonLink>
+    </div>
+  );
+}
+
+export function LessonBlocks({ blocks, lessonId }: { blocks: Block[]; lessonId: LessonId }) {
+  return (
+    <div className="space-y-6">
+      {blocks.map((b, i) => {
+        switch (b.kind) {
+          case "text":
+            return <Markdown key={i}>{b.md}</Markdown>;
+          case "math":
+            return (
+              <figure key={i} className="space-y-1">
+                <div className="overflow-x-auto">
+                  <Tex tex={b.tex} display />
+                </div>
+                {b.caption ? <figcaption className="text-caption text-fg-muted text-center">{b.caption}</figcaption> : null}
+              </figure>
+            );
+          case "callout":
+            return (
+              <aside key={i} className={cn("rounded-md border-l-2 bg-bg-raised px-4 py-3", CALLOUT[b.tone])}>
+                <p className={cn("text-label mb-1", CALLOUT_TITLE[b.tone])}>{b.title}</p>
+                <Markdown>{b.md}</Markdown>
+              </aside>
+            );
+          case "circuit":
+            return <CircuitPanel key={`${b.id}-${i}`} block={b} lessonId={lessonId} />;
+          case "code":
+            return <CodePanel key={i} block={b} />;
+        }
+      })}
+    </div>
+  );
+}

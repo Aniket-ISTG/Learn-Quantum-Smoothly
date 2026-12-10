@@ -3,19 +3,21 @@
 import { useState } from "react";
 import { MAX_QUBITS, MIN_QUBITS } from "@/lib/circuit-builder/gates";
 import type { BuilderToolbarProps, SimulationStatus } from "@/lib/circuit-builder/types";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { JsonPanel } from "./json-panel";
 
-const BTN = "btn-secondary !text-xs !px-3 !py-2 disabled:cursor-not-allowed disabled:opacity-50";
-
 function chipFor(status: SimulationStatus, hasGates: boolean) {
-  if (status === "loading") return { text: "Simulating…", cls: "border-cyan-200 bg-cyan-50 text-cyan-700" };
-  if (status === "error") return { text: "Error", cls: "border-red-200 bg-red-50 text-red-700" };
-  if (status === "success") return { text: "Up to date", cls: "border-cyan-200 bg-cyan-50 text-cyan-700" };
+  if (status === "loading") return { text: "Simulating…", tone: "accent" as const };
+  if (status === "error") return { text: "Error", tone: "danger" as const };
+  if (status === "success") return { text: "Up to date", tone: "accent" as const };
   return {
     text: hasGates ? "Up to date" : "Empty circuit",
-    cls: "border-slate-300 bg-white text-slate-600",
+    tone: "neutral" as const,
   };
 }
+
+const SEP = <span aria-hidden className="mx-1 h-5 w-px bg-line-strong" />;
 
 export function BuilderToolbar({
   canUndo,
@@ -39,53 +41,48 @@ export function BuilderToolbar({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={BTN} disabled={!canUndo} onClick={onUndo}>
+        <Button size="sm" disabled={!canUndo} onClick={onUndo}>
           Undo
-        </button>
-        <button type="button" className={BTN} disabled={!canRedo} onClick={onRedo}>
+        </Button>
+        <Button size="sm" disabled={!canRedo} onClick={onRedo}>
           Redo
-        </button>
-        <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />
-        <button type="button" className={BTN} disabled={!hasGates} onClick={onClear}>
+        </Button>
+        {SEP}
+        <Button size="sm" disabled={!hasGates} onClick={onClear}>
           Clear
-        </button>
-        <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />
+        </Button>
+        {SEP}
         <div className="flex items-center gap-2" role="group" aria-label="Qubit count">
-          <button
-            type="button"
-            className={BTN}
+          <Button
+            size="sm"
             disabled={qubits <= MIN_QUBITS}
             onClick={onRemoveQubit}
             aria-label="Remove qubit"
           >
             −
-          </button>
-          <span className="font-mono text-xs text-slate-700">
+          </Button>
+          <span className="font-mono text-small tabular-nums text-fg">
             {qubits} {qubits === 1 ? "qubit" : "qubits"}
           </span>
-          <button
-            type="button"
-            className={BTN}
+          <Button
+            size="sm"
             disabled={qubits >= MAX_QUBITS}
             onClick={onAddQubit}
             aria-label="Add qubit"
           >
             +
-          </button>
-          <span className="font-mono text-[10px] text-cyan-600">up to {MAX_QUBITS}</span>
+          </Button>
+          <span className="font-mono text-caption tabular-nums text-fg-faint">up to {MAX_QUBITS}</span>
         </div>
-        <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />
-        <button type="button" className={BTN} aria-pressed={panel === "export"} onClick={() => toggle("export")}>
+        {SEP}
+        <Button size="sm" aria-pressed={panel === "export"} onClick={() => toggle("export")}>
           Export
-        </button>
-        <button type="button" className={BTN} aria-pressed={panel === "import"} onClick={() => toggle("import")}>
+        </Button>
+        <Button size="sm" aria-pressed={panel === "import"} onClick={() => toggle("import")}>
           Import
-        </button>
-        <span
-          role="status"
-          className={`ml-auto rounded-full border px-3 py-1 text-xs font-semibold ${chip.cls}`}
-        >
-          {chip.text}
+        </Button>
+        <span role="status" className="ml-auto">
+          <Badge tone={chip.tone}>{chip.text}</Badge>
         </span>
       </div>
       {panel && (

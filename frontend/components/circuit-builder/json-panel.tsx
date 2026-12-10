@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/field";
 
 interface JsonPanelProps {
   mode: "export" | "import";
@@ -15,8 +17,7 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const exportRef = useRef<HTMLTextAreaElement>(null);
 
-  const fieldClass =
-    "h-40 w-full resize-y rounded-xl border border-cyan-200 bg-white p-3 font-mono text-xs text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
+  const fieldClass = "h-40 font-mono text-small tabular-nums";
 
   const handleCopy = async () => {
     try {
@@ -39,19 +40,22 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
   };
 
   return (
-    <div className="panel mt-3 rounded-xl border border-cyan-100 bg-white p-4">
+    <section
+      aria-label={mode === "export" ? "Export circuit" : "Import circuit"}
+      className="mt-3 rounded-md border border-line bg-bg-raised p-4"
+    >
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-600">
+        <h2 className="text-label text-fg-muted">
           {mode === "export" ? "Export circuit" : "Import circuit"}
-        </p>
-        <button type="button" onClick={onClose} className="btn-secondary !text-xs !px-3 !py-2">
+        </h2>
+        <Button size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
 
       {mode === "export" ? (
         <>
-          <textarea
+          <Textarea
             ref={exportRef}
             readOnly
             value={exportText}
@@ -59,11 +63,11 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
             className={fieldClass}
           />
           <div className="mt-2 flex items-center gap-3">
-            <button type="button" onClick={handleCopy} className="btn-secondary !text-xs !px-3 !py-2">
+            <Button size="sm" onClick={handleCopy}>
               Copy
-            </button>
+            </Button>
             {copyNote && (
-              <span role="status" className="text-xs text-slate-600">
+              <span role="status" className="text-small text-fg-muted">
                 {copyNote}
               </span>
             )}
@@ -71,7 +75,7 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
         </>
       ) : (
         <>
-          <textarea
+          <Textarea
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -83,22 +87,17 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
             className={fieldClass}
           />
           {error && (
-            <p role="alert" className="mt-2 text-xs text-red-700">
+            <p role="alert" className="mt-2 text-small text-danger">
               {error}
             </p>
           )}
           <div className="mt-2">
-            <button
-              type="button"
-              onClick={handleImport}
-              disabled={draft.trim() === ""}
-              className="btn-primary !text-xs !px-3 !py-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            <Button variant="primary" size="sm" onClick={handleImport} disabled={draft.trim() === ""}>
               Import
-            </button>
+            </Button>
           </div>
         </>
       )}
-    </div>
+    </section>
   );
 }

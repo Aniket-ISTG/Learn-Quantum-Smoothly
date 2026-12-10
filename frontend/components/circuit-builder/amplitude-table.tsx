@@ -27,9 +27,9 @@ export function AmplitudeTable({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left font-mono text-[10px] text-slate-700">
+        <table className="w-full text-left font-mono text-caption tabular-nums text-fg">
           <thead>
-            <tr className="text-cyan-600">
+            <tr className="text-fg-faint">
               <th className="pr-3 font-semibold">Basis</th>
               <th className="pr-3 font-semibold">Amplitude</th>
               <th className="pr-3 text-right font-semibold">|a|</th>
@@ -45,8 +45,8 @@ export function AmplitudeTable({
                   <td className="pr-3">{`|${i.toString(2).padStart(qubits, "0")}⟩`}</td>
                   <td className="whitespace-nowrap pr-3">{formatAmp(a)}</td>
                   <td className="pr-3 text-right">{mag.toFixed(3)}</td>
-                  <td className="pr-3 text-right">{`${phase.toFixed(1)}°`}</td>
-                  <td className="text-right">{`${(mag * mag * 100).toFixed(1)}%`}</td>
+                  <td className="pr-3 text-right text-accent-2">{`${phase.toFixed(1)}°`}</td>
+                  <td className="text-right text-accent">{`${(mag * mag * 100).toFixed(1)}%`}</td>
                 </tr>
               );
             })}
@@ -54,12 +54,12 @@ export function AmplitudeTable({
         </table>
       </div>
       {nonZero.length > MAX_ROWS && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-caption text-fg-faint">
           {`Showing ${rows.length} of ${nonZero.length} non-zero states`}
         </p>
       )}
       {deferred && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-caption text-fg-faint">
           Deferred-measurement state: Measure does not collapse it here
         </p>
       )}

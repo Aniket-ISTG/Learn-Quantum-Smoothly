@@ -89,7 +89,7 @@ export function CircuitColumn({
 
   return (
     <div
-      className={`relative grid justify-center rounded-lg ${isAppend ? "border border-dashed border-slate-300" : ""}`}
+      className={`relative grid justify-center rounded-sm ${isAppend ? "border border-dashed border-line-strong" : ""}`}
       style={{
         width: COLUMN_PX,
         gridTemplateRows: `repeat(${qubits}, ${CELL_PX}px)`,
@@ -98,7 +98,7 @@ export function CircuitColumn({
       {connector && lineHeight > 0 && (
         <div
           aria-hidden="true"
-          className="absolute left-1/2 z-0 w-0.5 -translate-x-1/2 bg-slate-400"
+          className="absolute left-1/2 z-0 w-0.5 -translate-x-1/2 bg-line-strong"
           style={{ top: lineTop, height: lineHeight }}
         />
       )}

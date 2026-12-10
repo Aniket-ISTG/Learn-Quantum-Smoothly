@@ -10,7 +10,14 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
-  serverExternalPackages: ["quantum-circuit"],
+  async redirects() {
+    return [
+      { source: "/home", destination: "/", permanent: false },
+      { source: "/playground", destination: "/lab", permanent: false },
+      { source: "/ide", destination: "/code", permanent: false },
+      { source: "/progress", destination: "/dashboard", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

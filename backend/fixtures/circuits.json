@@ -1,0 +1,824 @@
+[
+  {
+    "name": "bell",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            "X"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nh q[0];\ncx q[0],q[1];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0,
+      0,
+      0.5000000000000001
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.cx(0, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.CNOT(q[0], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.CNOT(wires=[0, 1])\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "x-wire0",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "X"
+          ]
+        ]
+      },
+      "qubits": 2
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nx q[0];\n",
+    "probabilities": [
+      0,
+      1,
+      0,
+      0
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.x(0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "ghz3",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            "X"
+          ],
+          [
+            "•",
+            1,
+            "X"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\ncx q[0],q[1];\ncx q[0],q[2];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.5000000000000001
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.cx(0, 1)\nqc.cx(0, 2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.CNOT(q[0], q[1]),\n    cirq.CNOT(q[0], q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.CNOT(wires=[0, 1])\n    qml.CNOT(wires=[0, 2])\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "pauli-mix",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "X",
+            "Y"
+          ],
+          [
+            "Z",
+            "H",
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nx q[1];\ny q[2];\nz q[0];\nh q[1];\nh q[2];\n",
+    "probabilities": [
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006,
+      0.12500000000000006
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.x(1)\nqc.y(2)\nqc.z(0)\nqc.h(1)\nqc.h(2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.X(q[1]),\n    cirq.Y(q[2]),\n    cirq.Z(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.PauliX(wires=1)\n    qml.PauliY(wires=2)\n    qml.PauliZ(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "s-t-gates",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H",
+            "H",
+            "H"
+          ],
+          [
+            "Z^½",
+            "Z^-½",
+            "Z^¼",
+            "Z^-¼"
+          ],
+          [
+            "H",
+            "H",
+            "H",
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[4];\nh q[0];\nh q[1];\nh q[2];\nh q[3];\ns q[0];\nsdg q[1];\nt q[2];\ntdg q[3];\nh q[0];\nh q[1];\nh q[2];\nh q[3];\n",
+    "probabilities": [
+      0.18213834764831857,
+      0.18213834764831857,
+      0.18213834764831857,
+      0.18213834764831857,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.031250000000000014,
+      0.005361652351681562,
+      0.005361652351681562,
+      0.005361652351681562,
+      0.005361652351681562
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(4)\nqc.h(0)\nqc.h(1)\nqc.h(2)\nqc.h(3)\nqc.s(0)\nqc.sdg(1)\nqc.t(2)\nqc.tdg(3)\nqc.h(0)\nqc.h(1)\nqc.h(2)\nqc.h(3)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(4)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n    cirq.H(q[3]),\n    cirq.S(q[0]),\n    (cirq.S**-1)(q[1]),\n    cirq.T(q[2]),\n    (cirq.T**-1)(q[3]),\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n    cirq.H(q[3]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=4)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    qml.Hadamard(wires=3)\n    qml.S(wires=0)\n    qml.adjoint(qml.S(wires=1))\n    qml.T(wires=2)\n    qml.adjoint(qml.T(wires=3))\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    qml.Hadamard(wires=3)\n    return qml.probs(wires=[0, 1, 2, 3])\n"
+    }
+  },
+  {
+    "name": "rx",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            {
+              "id": "Rxft",
+              "arg": "pi/3"
+            }
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\nrx(1.0471975511966) q[0];\n",
+    "probabilities": [
+      0.7500000000000001,
+      0.24999999999999994
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(1)\nqc.rx(1.0471975511966, 0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(1)\ncircuit = cirq.Circuit([\n    cirq.rx(1.0471975511966)(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=1)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.RX(1.0471975511966, wires=0)\n    return qml.probs(wires=[0])\n"
+    }
+  },
+  {
+    "name": "ry",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            {
+              "id": "Ryft",
+              "arg": "-pi/4"
+            }
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\nry(-pi/4) q[0];\n",
+    "probabilities": [
+      0.8535533905932737,
+      0.14644660940672624
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(1)\nqc.ry(-pi/4, 0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(1)\ncircuit = cirq.Circuit([\n    cirq.ry(-pi/4)(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=1)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.RY(-pi/4, wires=0)\n    return qml.probs(wires=[0])\n"
+    }
+  },
+  {
+    "name": "rz",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            {
+              "id": "Rzft",
+              "arg": "pi/2"
+            }
+          ],
+          [
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\nh q[0];\nrz(pi/2) q[0];\nh q[0];\n",
+    "probabilities": [
+      0.5000000000000002,
+      0.5000000000000001
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(1)\nqc.h(0)\nqc.rz(pi/2, 0)\nqc.h(0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(1)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.rz(pi/2)(q[0]),\n    cirq.H(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=1)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.RZ(pi/2, wires=0)\n    qml.Hadamard(wires=0)\n    return qml.probs(wires=[0])\n"
+    }
+  },
+  {
+    "name": "rx-decimal",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            {
+              "id": "Rxft",
+              "arg": 0.7
+            }
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\nrx(0.7) q[0];\n",
+    "probabilities": [
+      0.8824210936422442,
+      0.11757890635775578
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(1)\nqc.rx(0.7, 0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(1)\ncircuit = cirq.Circuit([\n    cirq.rx(0.7)(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=1)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.RX(0.7, wires=0)\n    return qml.probs(wires=[0])\n"
+    }
+  },
+  {
+    "name": "phase-ft",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            {
+              "id": "Z^ft",
+              "arg": 0.3
+            }
+          ],
+          [
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\nh q[0];\nu1(0.942477796076938) q[0];\nh q[0];\n",
+    "probabilities": [
+      0.7938926261462369,
+      0.20610737385376351
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(1)\nqc.h(0)\nqc.p(0.942477796076938, 0)\nqc.h(0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(1)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.ZPowGate(exponent=0.3)(q[0]),\n    cirq.H(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=1)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.PhaseShift(0.942477796076938, wires=0)\n    qml.Hadamard(wires=0)\n    return qml.probs(wires=[0])\n"
+    }
+  },
+  {
+    "name": "xy-powers",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            {
+              "id": "X^ft",
+              "arg": 0.37
+            },
+            {
+              "id": "Y^ft",
+              "arg": -0.61
+            }
+          ],
+          [
+            "X^½",
+            "Y^-½"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nrx(1.16238928182822) q[0];\nry(-1.91637151868977) q[1];\nrx(pi/2) q[0];\nry(-pi/2) q[1];\n",
+    "probabilities": [
+      0.001215570821658732,
+      0.02834404470122849,
+      0.0399071163363507,
+      0.9305332681407623
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.rx(1.16238928182822, 0)\nqc.ry(-1.91637151868977, 1)\nqc.rx(pi/2, 0)\nqc.ry(-pi/2, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.rx(1.16238928182822)(q[0]),\n    cirq.ry(-1.91637151868977)(q[1]),\n    cirq.rx(pi/2)(q[0]),\n    cirq.ry(-pi/2)(q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.RX(1.16238928182822, wires=0)\n    qml.RY(-1.91637151868977, wires=1)\n    qml.RX(pi/2, wires=0)\n    qml.RY(-pi/2, wires=1)\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "controlled-rx",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            {
+              "id": "Rxft",
+              "arg": "pi/2"
+            }
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nh q[0];\ncu3(pi/2,-pi/2,pi/2) q[0],q[1];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0.2500000000000001,
+      0,
+      0.25
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.cu(pi/2, -pi/2, pi/2, 0, 0, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.CZPowGate(exponent=1/2)(q[0], q[1]),\n    cirq.ry(pi/2).controlled()(q[0], q[1]),\n    cirq.CZPowGate(exponent=-1/2)(q[0], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.ControlledPhaseShift(pi/2, wires=[0, 1])\n    qml.CRY(pi/2, wires=[0, 1])\n    qml.ControlledPhaseShift(-pi/2, wires=[0, 1])\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "controlled-ry",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            {
+              "id": "Ryft",
+              "arg": 1.1
+            }
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nh q[0];\ncu3(1.1,0,0) q[0],q[1];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0.36339903035639437,
+      0,
+      0.13660096964360569
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.cu(1.1, 0, 0, 0, 0, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.CZPowGate(exponent=0)(q[0], q[1]),\n    cirq.ry(1.1).controlled()(q[0], q[1]),\n    cirq.CZPowGate(exponent=0)(q[0], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.ControlledPhaseShift(0, wires=[0, 1])\n    qml.CRY(1.1, wires=[0, 1])\n    qml.ControlledPhaseShift(0, wires=[0, 1])\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "controlled-rz",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H"
+          ],
+          [
+            "•",
+            {
+              "id": "Rzft",
+              "arg": "pi/3"
+            }
+          ],
+          [
+            1,
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nh q[0];\nh q[1];\ncrz(1.0471975511966) q[0],q[1];\nh q[1];\n",
+    "probabilities": [
+      0.5000000000000002,
+      0.37500000000000033,
+      0,
+      0.12500000000000003
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.h(1)\nqc.crz(1.0471975511966, 0, 1)\nqc.h(1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.rz(1.0471975511966).controlled()(q[0], q[1]),\n    cirq.H(q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.CRZ(1.0471975511966, wires=[0, 1])\n    qml.Hadamard(wires=1)\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "controlled-hyz",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            "H"
+          ],
+          [
+            "•",
+            1,
+            "Y"
+          ],
+          [
+            1,
+            "•",
+            "Z"
+          ],
+          [
+            1,
+            "H",
+            "•"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nch q[0],q[1];\ncy q[0],q[2];\ncz q[1],q[2];\nch q[2],q[1];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.5000000000000002
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.ch(0, 1)\nqc.cy(0, 2)\nqc.cz(1, 2)\nqc.ch(2, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.H.controlled()(q[0], q[1]),\n    cirq.Y.controlled()(q[0], q[2]),\n    cirq.CZ(q[1], q[2]),\n    cirq.H.controlled()(q[2], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.CH(wires=[0, 1])\n    qml.CY(wires=[0, 2])\n    qml.CZ(wires=[1, 2])\n    qml.CH(wires=[2, 1])\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "controlled-sqrt-x",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H"
+          ],
+          [
+            "•",
+            "X^½"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nh q[0];\nu1(pi/4) q[0];\ncu3(pi/2,-pi/2,pi/2) q[0],q[1];\n",
+    "probabilities": [
+      0.5000000000000001,
+      0.25000000000000006,
+      0,
+      0.25000000000000006
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.p(pi/4, 0)\nqc.cu(pi/2, -pi/2, pi/2, 0, 0, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.ZPowGate(exponent=1/4)(q[0]),\n    cirq.CZPowGate(exponent=1/2)(q[0], q[1]),\n    cirq.ry(pi/2).controlled()(q[0], q[1]),\n    cirq.CZPowGate(exponent=-1/2)(q[0], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.PhaseShift(pi/4, wires=0)\n    qml.ControlledPhaseShift(pi/2, wires=[0, 1])\n    qml.CRY(pi/2, wires=[0, 1])\n    qml.ControlledPhaseShift(-pi/2, wires=[0, 1])\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "anti-control",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "◦",
+            "X"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nx q[0];\ncx q[0],q[1];\nx q[0];\n",
+    "probabilities": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.x(0)\nqc.cx(0, 1)\nqc.x(0)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n    cirq.CNOT(q[0], q[1]),\n    cirq.X(q[0]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    qml.CNOT(wires=[0, 1])\n    qml.PauliX(wires=0)\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "toffoli",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H"
+          ],
+          [
+            "•",
+            "•",
+            "X"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nh q[1];\nccx q[0],q[1],q[2];\n",
+    "probabilities": [
+      0.2500000000000001,
+      0.2500000000000001,
+      0.2500000000000001,
+      0,
+      0,
+      0,
+      0,
+      0.2500000000000001
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.h(1)\nqc.ccx(0, 1, 2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.CCX(q[0], q[1], q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Toffoli(wires=[0, 1, 2])\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "ccz",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H",
+            "H"
+          ],
+          [
+            "•",
+            "•",
+            "Z"
+          ],
+          [
+            "H",
+            "H",
+            "H"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nh q[1];\nh q[2];\nh q[2];\nccx q[0],q[1],q[2];\nh q[2];\nh q[0];\nh q[1];\nh q[2];\n",
+    "probabilities": [
+      0.5625000000000003,
+      0.06250000000000003,
+      0.06250000000000003,
+      0.06250000000000003,
+      0.06250000000000003,
+      0.06250000000000003,
+      0.06250000000000003,
+      0.06250000000000003
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.h(1)\nqc.h(2)\nqc.h(2)\nqc.ccx(0, 1, 2)\nqc.h(2)\nqc.h(0)\nqc.h(1)\nqc.h(2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n    cirq.H(q[2]),\n    cirq.CCX(q[0], q[1], q[2]),\n    cirq.H(q[2]),\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    qml.Hadamard(wires=2)\n    qml.Toffoli(wires=[0, 1, 2])\n    qml.Hadamard(wires=2)\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "swap",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "X"
+          ],
+          [
+            "Swap",
+            "Swap"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nx q[0];\ncx q[0],q[1];\ncx q[1],q[0];\ncx q[0],q[1];\n",
+    "probabilities": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.x(0)\nqc.cx(0, 1)\nqc.cx(1, 0)\nqc.cx(0, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n    cirq.CNOT(q[0], q[1]),\n    cirq.CNOT(q[1], q[0]),\n    cirq.CNOT(q[0], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    qml.CNOT(wires=[0, 1])\n    qml.CNOT(wires=[1, 0])\n    qml.CNOT(wires=[0, 1])\n    return qml.probs(wires=[0, 1])\n"
+    }
+  },
+  {
+    "name": "swap-control",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "X"
+          ],
+          [
+            "•",
+            "Swap",
+            "Swap"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nx q[1];\ncx q[2],q[1];\nccx q[0],q[1],q[2];\ncx q[2],q[1];\n",
+    "probabilities": [
+      0,
+      0,
+      0.5000000000000001,
+      0,
+      0,
+      0.5000000000000001,
+      0,
+      0
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.x(1)\nqc.cx(2, 1)\nqc.ccx(0, 1, 2)\nqc.cx(2, 1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.X(q[1]),\n    cirq.CNOT(q[2], q[1]),\n    cirq.CCX(q[0], q[1], q[2]),\n    cirq.CNOT(q[2], q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.PauliX(wires=1)\n    qml.CNOT(wires=[2, 1])\n    qml.Toffoli(wires=[0, 1, 2])\n    qml.CNOT(wires=[2, 1])\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "qft3",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "X",
+            "H",
+            "Z^¼"
+          ],
+          [
+            "QFT3"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nx q[0];\nh q[1];\nt q[2];\nh q[2];\ncu1(pi/2) q[2],q[1];\ncu1(pi/4) q[2],q[0];\nh q[1];\ncu1(pi/2) q[1],q[0];\nh q[0];\ncx q[0],q[2];\ncx q[2],q[0];\ncx q[0],q[2];\n",
+    "probabilities": [
+      0.25,
+      0.12499999999999997,
+      0,
+      0.12499999999999997,
+      0.25,
+      0.12499999999999997,
+      0,
+      0.12499999999999997
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.x(0)\nqc.h(1)\nqc.t(2)\nqc.h(2)\nqc.cp(pi/2, 2, 1)\nqc.cp(pi/4, 2, 0)\nqc.h(1)\nqc.cp(pi/2, 1, 0)\nqc.h(0)\nqc.cx(0, 2)\nqc.cx(2, 0)\nqc.cx(0, 2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n    cirq.H(q[1]),\n    cirq.T(q[2]),\n    cirq.H(q[2]),\n    cirq.CZPowGate(exponent=1/2)(q[2], q[1]),\n    cirq.CZPowGate(exponent=1/4)(q[2], q[0]),\n    cirq.H(q[1]),\n    cirq.CZPowGate(exponent=1/2)(q[1], q[0]),\n    cirq.H(q[0]),\n    cirq.CNOT(q[0], q[2]),\n    cirq.CNOT(q[2], q[0]),\n    cirq.CNOT(q[0], q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    qml.Hadamard(wires=1)\n    qml.T(wires=2)\n    qml.Hadamard(wires=2)\n    qml.ControlledPhaseShift(pi/2, wires=[2, 1])\n    qml.ControlledPhaseShift(pi/4, wires=[2, 0])\n    qml.Hadamard(wires=1)\n    qml.ControlledPhaseShift(pi/2, wires=[1, 0])\n    qml.Hadamard(wires=0)\n    qml.CNOT(wires=[0, 2])\n    qml.CNOT(wires=[2, 0])\n    qml.CNOT(wires=[0, 2])\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "iqft3",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            1,
+            "X"
+          ],
+          [
+            "QFT†3"
+          ]
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[3];\nh q[0];\nx q[2];\ncx q[0],q[2];\ncx q[2],q[0];\ncx q[0],q[2];\nh q[0];\ncu1(-pi/2) q[1],q[0];\nh q[1];\ncu1(-pi/4) q[2],q[0];\ncu1(-pi/2) q[2],q[1];\nh q[2];\n",
+    "probabilities": [
+      0.25,
+      0.2133883476483185,
+      0.125,
+      0.03661165235168156,
+      0,
+      0.03661165235168156,
+      0.12499999999999997,
+      0.2133883476483184
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.x(2)\nqc.cx(0, 2)\nqc.cx(2, 0)\nqc.cx(0, 2)\nqc.h(0)\nqc.cp(-pi/2, 1, 0)\nqc.h(1)\nqc.cp(-pi/4, 2, 0)\nqc.cp(-pi/2, 2, 1)\nqc.h(2)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(3)\ncircuit = cirq.Circuit([\n    cirq.H(q[0]),\n    cirq.X(q[2]),\n    cirq.CNOT(q[0], q[2]),\n    cirq.CNOT(q[2], q[0]),\n    cirq.CNOT(q[0], q[2]),\n    cirq.H(q[0]),\n    cirq.CZPowGate(exponent=-1/2)(q[1], q[0]),\n    cirq.H(q[1]),\n    cirq.CZPowGate(exponent=-1/4)(q[2], q[0]),\n    cirq.CZPowGate(exponent=-1/2)(q[2], q[1]),\n    cirq.H(q[2]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=3)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.Hadamard(wires=0)\n    qml.PauliX(wires=2)\n    qml.CNOT(wires=[0, 2])\n    qml.CNOT(wires=[2, 0])\n    qml.CNOT(wires=[0, 2])\n    qml.Hadamard(wires=0)\n    qml.ControlledPhaseShift(-pi/2, wires=[1, 0])\n    qml.Hadamard(wires=1)\n    qml.ControlledPhaseShift(-pi/4, wires=[2, 0])\n    qml.ControlledPhaseShift(-pi/2, wires=[2, 1])\n    qml.Hadamard(wires=2)\n    return qml.probs(wires=[0, 1, 2])\n"
+    }
+  },
+  {
+    "name": "init-values",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H",
+            "H",
+            "H"
+          ]
+        ],
+        "init": [
+          1,
+          "+",
+          "i",
+          "-i"
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[4];\nx q[0];\nh q[1];\nh q[2];\ns q[2];\nh q[3];\nsdg q[3];\nh q[0];\nh q[1];\nh q[2];\nh q[3];\n",
+    "probabilities": [
+      0.12500000000000006,
+      0.12500000000000006,
+      0,
+      0,
+      0.12500000000000006,
+      0.12500000000000006,
+      0,
+      0,
+      0.12500000000000006,
+      0.12500000000000006,
+      0,
+      0,
+      0.12500000000000006,
+      0.12500000000000006,
+      0,
+      0
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(4)\nqc.x(0)\nqc.h(1)\nqc.h(2)\nqc.s(2)\nqc.h(3)\nqc.sdg(3)\nqc.h(0)\nqc.h(1)\nqc.h(2)\nqc.h(3)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(4)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n    cirq.S(q[2]),\n    cirq.H(q[3]),\n    (cirq.S**-1)(q[3]),\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n    cirq.H(q[2]),\n    cirq.H(q[3]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=4)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    qml.S(wires=2)\n    qml.Hadamard(wires=3)\n    qml.adjoint(qml.S(wires=3))\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    qml.Hadamard(wires=2)\n    qml.Hadamard(wires=3)\n    return qml.probs(wires=[0, 1, 2, 3])\n"
+    }
+  },
+  {
+    "name": "init-minus",
+    "request": {
+      "circuit": {
+        "cols": [
+          [
+            "H",
+            "H"
+          ]
+        ],
+        "init": [
+          "-",
+          1
+        ]
+      }
+    },
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\nx q[0];\nh q[0];\nx q[1];\nh q[0];\nh q[1];\n",
+    "probabilities": [
+      0,
+      0.5000000000000002,
+      0,
+      0.5000000000000002
+    ],
+    "code": {
+      "qiskit": "# Bit order: qubit k is circuit wire k; wire 0 is the least significant bit of the state index.\nfrom math import pi\nfrom qiskit import QuantumCircuit\n\nqc = QuantumCircuit(2)\nqc.x(0)\nqc.h(0)\nqc.x(1)\nqc.h(0)\nqc.h(1)\n",
+      "cirq": "# Bit order: wire 0 is the most significant bit of Cirq's state vector index (LineQubit order).\nimport cirq\nfrom math import pi\n\nq = cirq.LineQubit.range(2)\ncircuit = cirq.Circuit([\n    cirq.X(q[0]),\n    cirq.H(q[0]),\n    cirq.X(q[1]),\n    cirq.H(q[0]),\n    cirq.H(q[1]),\n])\n",
+      "pennylane": "# Bit order: wire 0 is the most significant bit of the probs vector (first wire listed = leftmost bit).\nimport pennylane as qml\nfrom math import pi\n\ndev = qml.device(\"default.qubit\", wires=2)\n\n@qml.qnode(dev)\ndef circuit():\n    qml.PauliX(wires=0)\n    qml.Hadamard(wires=0)\n    qml.PauliX(wires=1)\n    qml.Hadamard(wires=0)\n    qml.Hadamard(wires=1)\n    return qml.probs(wires=[0, 1])\n"
+    }
+  }
+]

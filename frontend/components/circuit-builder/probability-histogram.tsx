@@ -23,13 +23,13 @@ export function ProbabilityHistogram({
           const pct = Math.min(100, Math.max(0, p * 100));
           return (
             <li key={i} className="flex items-center gap-2">
-              <span className="w-16 shrink-0 font-mono text-[10px] text-cyan-600">
+              <span className="w-16 shrink-0 font-mono text-caption tabular-nums text-fg-muted">
                 {`|${i.toString(2).padStart(qubits, "0")}⟩`}
               </span>
-              <div className="progress-bar flex-1">
-                <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
+              <div className="h-1.5 flex-1 rounded-sm bg-line">
+                <div className="h-full rounded-sm bg-accent" style={{ width: `${pct}%` }} />
               </div>
-              <span className="w-14 shrink-0 text-right font-mono text-[10px] text-slate-600">
+              <span className="w-14 shrink-0 text-right font-mono text-caption tabular-nums text-fg">
                 {pct.toFixed(1)}%
               </span>
             </li>
@@ -37,7 +37,7 @@ export function ProbabilityHistogram({
         })}
       </ul>
       {!full && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-caption text-fg-faint">
           {`Showing ${rows.length} of ${nonZero.length} non-zero states`}
         </p>
       )}

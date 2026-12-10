@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test \"circuit/test/**/*.test.js\""
+    "test": "node --test \"circuit/test/**/*.test.js\" \"test/**/*.test.js\""
   },
   "dependencies": {
     "cors": "^2.8.6",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "@supabase/supabase-js": "^2.116.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19"

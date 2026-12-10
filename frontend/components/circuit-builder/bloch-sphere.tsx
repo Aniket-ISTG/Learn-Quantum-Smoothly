@@ -52,7 +52,7 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
         aria-label={label ? `${label} Bloch sphere: ${title}` : `Bloch sphere: ${title}`}
       >
         <title>{title}</title>
-        <g className="text-slate-400" stroke="currentColor" fill="none" strokeWidth={1}>
+        <g className="text-line-strong" stroke="currentColor" fill="none" strokeWidth={1}>
           <circle cx={c} cy={c} r={r} />
           <polyline points={equator} />
           {axes.map(([x, y, z], i) => {
@@ -60,7 +60,7 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
             return <line key={i} x1={c} y1={c} x2={px} y2={py} strokeDasharray="2 2" />;
           })}
         </g>
-        <g className="text-slate-400" fill="currentColor" fontSize={fontSize} textAnchor="middle">
+        <g className="text-fg-faint" fill="currentColor" fontSize={fontSize} textAnchor="middle">
           {showLabels && labels.map((l) => {
             const [px, py] = project(...l.at);
             return (
@@ -70,7 +70,7 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
             );
           })}
         </g>
-        <g className="text-cyan-600" stroke="currentColor" fill="currentColor">
+        <g className="text-accent" stroke="currentColor" fill="currentColor">
           <line x1={c} y1={c} x2={tx} y2={ty} strokeWidth={2} />
           <circle cx={tx} cy={ty} r={3} stroke="none" />
         </g>
@@ -80,7 +80,7 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
             y={s - fontSize / 2}
             textAnchor="start"
             fontSize={fontSize}
-            className="text-slate-400"
+            className="text-fg-faint"
             fill="currentColor"
           >
             mixed
@@ -88,10 +88,10 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
         )}
       </svg>
       {(label || measured) && (
-        <figcaption className="flex items-center gap-1 font-mono text-[10px] text-cyan-600">
+        <figcaption className="flex items-center gap-1 font-mono text-caption tabular-nums text-fg-muted">
           {label && <span>{label}</span>}
           {measured && (
-            <span className="rounded border border-slate-300 bg-slate-100 px-1 text-slate-800">
+            <span className="rounded-sm border border-line-strong bg-bg-sunken px-1 text-fg">
               measured
             </span>
           )}

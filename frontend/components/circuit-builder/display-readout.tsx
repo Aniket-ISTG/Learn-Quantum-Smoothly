@@ -6,7 +6,7 @@ import { BlochSphere } from "./bloch-sphere";
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
-  const empty = <span className="text-[10px] text-slate-400">—</span>;
+  const empty = <span className="text-[10px] text-fg-faint">—</span>;
   let body = empty;
   let title: string | undefined;
 
@@ -59,11 +59,11 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
   return (
     <div
       title={title}
-      className="flex h-10 w-10 flex-col items-center justify-center overflow-hidden text-center font-mono text-[10px] leading-tight"
+      className="flex h-10 w-10 flex-col items-center justify-center overflow-hidden text-center font-mono tabular-nums text-[10px] leading-tight"
     >
       {body}
       {showIf && (
-        <span className="text-[8px] text-slate-400">
+        <span className="text-[8px] text-fg-faint">
           if {pct(display.conditionProbability)}
         </span>
       )}

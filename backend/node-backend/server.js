@@ -2,6 +2,8 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const { simulateCircuit } = require("./circuit");
+const { createRouter } = require("./lib/router");
+const { allRoutes, defaultDeps } = require("./routes");
 
 // ========================================
 // Load environment variables
@@ -9,7 +11,7 @@ const { simulateCircuit } = require("./circuit");
 
 const envPath = path.join(__dirname, ".env.local");
 
-if (fs.existsSync(envPath)) {
+if (process.env.LQS_SKIP_ENV_FILE !== "1" && fs.existsSync(envPath)) {
   const parsed = fs.readFileSync(envPath, "utf8");
 
   for (const line of parsed.split(/\r?\n/)) {
@@ -484,431 +486,13 @@ async function handleLearningPath(req, res) {
   }
 }
 
-// ========================================
-// Docker Python Runner
-// ========================================
-
-async function waitForExecutionService(timeout = EXECUTION_TIMEOUT) {
-  const start = Date.now();
-
-  while (Date.now() - start < timeout) {
-    try {
-      const response = await fetch(`${EXECUTION_SERVICE_URL}/health`);
-
-      if (response.ok) {
-        console.log("Execution service is ready.");
-        return true;
-      }
-
-      console.log(
-        `Execution service health check returned ${response.status}.`
-      );
-    } catch (error) {
-      console.log(
-        `Waiting for execution service to wake up: ${error.message}`
-      );
-    }
-
-    // Wait 3 seconds before checking again
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-  }
-
-  throw new Error(
-    "Quantum execution service did not become ready within the timeout."
-  );
-}
-
-async function executeRemotePython(
-  code,
-  framework,
-  timeout = EXECUTION_TIMEOUT
-) {
-  if (!EXECUTION_SERVICE_URL) {
-    throw new Error("EXECUTION_SERVICE_URL is not configured.");
-  }
-
-  // First make sure the Render executor is awake.
-  console.log("Checking quantum execution service...");
-
-  await waitForExecutionService(timeout);
-
-  console.log("Quantum execution service is ready. Running code...");
-
-  const controller = new AbortController();
-
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeout);
-
-  try {
-    const response = await fetch(
-      `${EXECUTION_SERVICE_URL}/execute`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          code,
-          framework,
-        }),
-        signal: controller.signal,
-      }
-    );
-
-    const rawText = await response.text();
-
-    let payload = {};
-
-    try {
-      payload = rawText ? JSON.parse(rawText) : {};
-    } catch {
-      payload = {
-        output: rawText,
-      };
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        payload?.error ||
-          payload?.message ||
-          payload?.stderr ||
-          `Execution service returned HTTP ${response.status}`
-      );
-    }
-
-    return {
-      output: payload?.output ?? payload?.stdout ?? "",
-      warning: payload?.warning ?? payload?.stderr ?? "",
-      error: payload?.error ?? "",
-      raw: payload,
-    };
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error(
-        "Quantum execution service timed out."
-      );
-    }
-
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-
-
-// ========================================
-// Execute Jupyter Notebook
-// ========================================
-async function executeNotebook(
-  notebook,
-  _unused,
-  framework
-) {
-  if (!EXECUTION_SERVICE_URL) {
-    throw new Error(
-      "EXECUTION_SERVICE_URL is not configured."
-    );
-  }
-
-  const controller = new AbortController();
-
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, EXECUTION_TIMEOUT);
-
-  try {
-    const response = await fetch(
-      `${EXECUTION_SERVICE_URL}/execute`,
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-        },
-
-        body: JSON.stringify({
-          notebook,
-          framework,
-        }),
-
-        signal: controller.signal,
-      }
-    );
-
-    const rawText = await response.text();
-
-    let payload = {};
-
-    try {
-      payload = rawText
-        ? JSON.parse(rawText)
-        : {};
-    } catch {
-      throw new Error(
-        rawText ||
-        "Invalid response from execution service."
-      );
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        payload?.error ||
-        payload?.message ||
-        payload?.stderr ||
-        `Execution service returned HTTP ${response.status}`
-      );
-    }
-
-    return {
-      cells: Array.isArray(payload.cells)
-        ? payload.cells
-        : [],
-
-      stdout:
-        payload.stdout || "",
-
-      stderr:
-        payload.stderr || "",
-    };
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error(
-        "Quantum notebook execution service timed out."
-      );
-    }
-
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-
-// ========================================
-// Quantum Code Execution Handler
-// ========================================
-
-async function handleRunCode(req, res) {
-  let body;
-
-  try {
-    body = await readRequestBody(req);
-  } catch {
-    return sendJson(res, 400, {
-      error: "Unable to read request body.",
-    });
-  }
-
-  let payload;
-
-  try {
-    payload = JSON.parse(body || "{}");
-  } catch {
-    return sendJson(res, 400, {
-      error: "Invalid JSON request.",
-    });
-  }
-
-  const {
-    language,
-    framework,
-    fileType = "python",
-    code,
-    notebook,
-  } = payload;
-
-  // ========================================
-  // Validate language
-  // ========================================
-
-  if (language !== "python") {
-    return sendJson(res, 400, {
-      error:
-        "Only Python is supported in the Quantum Code Lab.",
-    });
-  }
-
-  // ========================================
-  // Validate file type
-  // ========================================
-
-  if (
-    fileType !== "python" &&
-    fileType !== "notebook"
-  ) {
-    return sendJson(res, 400, {
-      error:
-        "Unsupported file type. Use python or notebook.",
-    });
-  }
-
-  // ========================================
-  // Validate framework
-  // ========================================
-
-  const allowedFrameworks = [
-    "qiskit",
-    "pennylane",
-    "cirq",
-  ];
-
-  if (!allowedFrameworks.includes(framework)) {
-    return sendJson(res, 400, {
-      error:
-        "Unsupported framework. Choose Qiskit, PennyLane, or Cirq.",
-    });
-  }
-
-  // ========================================
-  // JUPYTER NOTEBOOK
-  // ========================================
-
-  if (fileType === "notebook") {
-    if (
-      !notebook ||
-      typeof notebook !== "object"
-    ) {
-      return sendJson(res, 400, {
-        error: "Notebook data is required.",
-      });
-    }
-
-    if (!Array.isArray(notebook.cells)) {
-      return sendJson(res, 400, {
-        error: "Notebook cells are required.",
-      });
-    }
-
-    if (notebook.cells.length > 50) {
-      return sendJson(res, 400, {
-        error:
-          "Notebook cannot contain more than 50 cells.",
-      });
-    }
-
-    try {
-      console.log(
-        `Running ${framework} Jupyter notebook on remote execution service...`
-      );
-
-      const result = await executeNotebook(
-        notebook,
-        null,
-        framework
-      );
-
-      return sendJson(res, 200, {
-        cells: result.cells,
-
-        output: result.stdout || "",
-
-        warning: result.stderr || "",
-
-        framework,
-
-        fileType: "notebook",
-
-        execution: "remote",
-      });
-    } catch (error) {
-      console.error(
-        "Remote notebook execution error:",
-        error
-      );
-
-      return sendJson(res, 400, {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Notebook execution failed.",
-
-        framework,
-
-        fileType: "notebook",
-
-        execution: "remote",
-      });
-    }
-  }
-
-  // ========================================
-  // NORMAL PYTHON FILE
-  // ========================================
-
-  if (
-    typeof code !== "string" ||
-    !code.trim()
-  ) {
-    return sendJson(res, 400, {
-      error: "Code is required.",
-    });
-  }
-
-  // ========================================
-  // Execute on remote quantum executor
-  // ========================================
-
-  try {
-    console.log(
-      `Running ${framework} Python program on remote execution service...`
-    );
-
-    const result = await executeRemotePython(
-      code,
-      framework,
-      EXECUTION_TIMEOUT
-    );
-
-    // ========================================
-    // Success
-    // ========================================
-
-    return sendJson(res, 200, {
-      output:
-        result.output?.trim() ||
-        "Program executed successfully.",
-
-      warning:
-        result.warning?.trim() ||
-        "",
-
-      framework,
-
-      fileType: "python",
-
-      execution: "remote",
-    });
-  } catch (error) {
-    // ========================================
-    // Remote execution failure
-    // ========================================
-
-    console.error(
-      `${framework} remote execution error:`,
-      error
-    );
-
-    return sendJson(res, 400, {
-      error:
-        error?.message ||
-        "Python execution failed.",
-
-      output: "",
-
-      framework,
-
-      fileType: "python",
-
-      execution: "remote",
-    });
-  }
-}
 
 // ========================================
 // HTTP Server
 // ========================================
+
+const deps = defaultDeps();
+const router = createRouter(allRoutes, deps);
 
 const server =
   http.createServer(
@@ -934,6 +518,8 @@ const server =
           return res.end();
         }
 
+        if (await router(req, res)) return;
+
         const url =
           new URL(
             req.url,
@@ -942,12 +528,6 @@ const server =
               "localhost"
             }`
           );
-
-        // ========================================
-        // Code execution endpoint
-        // ========================================
-        
-
 
         // ========================================
         // Health check
@@ -961,19 +541,8 @@ const server =
             status: "ok",
             executionServiceConfigured:
               Boolean(EXECUTION_SERVICE_URL),
+            dataConfigured: Boolean(deps.store),
           });
-        }
-
-        if (
-          url.pathname ===
-            "/api/run" &&
-          req.method ===
-            "POST"
-        ) {
-          return await handleRunCode(
-            req,
-            res
-          );
         }
 
         // ========================================
