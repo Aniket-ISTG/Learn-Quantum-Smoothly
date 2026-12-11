@@ -101,7 +101,7 @@ export function CodeEditor({
 
   if (!mounted && timedOut) {
     return (
-      <div className="flex h-full min-h-0 flex-col gap-3" style={{ height }}>
+      <div className="flex h-full min-h-0 flex-col gap-3 bg-sunken p-3" style={{ height }}>
         <ErrorState title="Editor could not load (CDN blocked?)" message="Using a plain text editor instead. Your code is kept." />
         <Textarea
           aria-label={ariaLabel}
@@ -109,14 +109,14 @@ export function CodeEditor({
           readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
-          className="min-h-0 flex-1 font-mono"
+          className="min-h-0 flex-1 bg-sunken! font-mono text-small!"
         />
       </div>
     );
   }
 
   return (
-    <div className="h-full min-h-0 w-full bg-bg-sunken" style={{ height }} role="group" aria-label={ariaLabel}>
+    <div className="h-full min-h-0 w-full bg-sunken" style={{ height }} role="group" aria-label={ariaLabel}>
       <Editor
         height="100%"
         language={language}
@@ -125,13 +125,14 @@ export function CodeEditor({
         beforeMount={defineLqsTheme}
         onMount={handleMount}
         onChange={(v) => onChange(v ?? "")}
-        loading={<Skeleton className="h-full w-full" />}
+        loading={<Skeleton className="h-full w-full rounded-none" />}
         options={{
           readOnly,
           automaticLayout: true,
           minimap: { enabled: false },
           fontSize: 13,
-          fontFamily: "var(--font-jetbrains), JetBrains Mono, monospace",
+          lineHeight: 20,
+          fontFamily: "var(--font-plex-mono), IBM Plex Mono, ui-monospace, monospace",
           tabSize: 4,
           insertSpaces: true,
           scrollBeyondLastLine: false,

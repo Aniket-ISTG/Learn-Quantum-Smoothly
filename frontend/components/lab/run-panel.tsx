@@ -40,7 +40,7 @@ function labelOf(r: CircuitRunResult): string {
 
 function Metadata({ r }: { r: CircuitRunResult }) {
   return (
-    <p className="text-caption text-fg-muted">
+    <p className="font-mono text-meta tabular-nums text-ink-3">
       {labelOf(r)} · {r.shots} shots · seed {r.seed} · {r.durationMs} ms · counts {r.countsSource}
       {r.measuredWires.length > 0 && ` · measured wires ${r.measuredWires.join(", ")}`}
     </p>
@@ -147,10 +147,10 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
     outcome?.kind === "compare" ? outcome.data.results.flatMap((r) => (r.ok ? [] : [r])) : [];
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
       {unreachable && (
-        <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-warning/45 p-3 text-small">
-          <span className="flex items-center gap-2">
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-warning/45 px-4 py-3 text-small">
+          <span className="flex items-center gap-2 text-warning">
             <Icon name="alert" /> The executor is not reachable, so runs cannot start.
           </span>
           <Button size="sm" icon="refresh" onClick={() => { setError(null); backends.reload(); }}>
@@ -181,7 +181,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
           onDeviceChange={setDeviceId}
         />
         {mode === "compare" && !countOk && (
-          <p className="text-caption text-fg-muted">Pick 2 to 4 backends to compare.</p>
+          <p className="text-meta text-ink-3">Pick 2 to 4 backends to compare.</p>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Shots" htmlFor="run-shots" hint="1 to 8192" error={shotsOk ? undefined : "Enter a whole number from 1 to 8192."}>
@@ -197,12 +197,12 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
           </Button>
           {busy && (
             <>
-              <span className="text-small text-fg-muted tabular-nums" role="status">{elapsed}s</span>
+              <span className="font-mono text-meta tabular-nums text-ink-3" role="status">{elapsed}s</span>
               <Button size="sm" icon="stop" onClick={cancel}>Cancel</Button>
             </>
           )}
         </div>
-        {isEmpty && <p className="text-caption text-fg-muted">Add a gate to run the circuit.</p>}
+        {isEmpty && <p className="text-meta text-ink-3">Add a gate to run the circuit.</p>}
       </div>
 
       {error && !UNREACHABLE.has(error.code) && (
@@ -214,7 +214,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
       )}
 
       {stale && (
-        <p role="status" className="text-caption text-warning">
+        <p role="status" className="text-meta text-warning">
           Circuit changed, run again. The results below are from an earlier run.
         </p>
       )}
@@ -232,7 +232,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
       )}
 
       {failed.map((f) => (
-        <p key={f.backend} role="alert" className={`rounded-sm ${stale ? "opacity-50" : ""} border border-danger/45 p-2 text-small text-danger`}>
+        <p key={f.backend} role="alert" className={`rounded-md ${stale ? "opacity-50" : ""} border border-negative/45 px-3 py-2 text-small text-negative`}>
           {f.backend}: {f.error.error} ({f.error.code})
         </p>
       ))}
@@ -240,7 +240,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
       {outcome?.kind === "compare" && (
         <div className={`flex flex-col gap-2 ${stale ? "opacity-50" : ""}`}>
           <div className="flex items-center gap-2 text-small">
-            <span className="text-label">Agreement</span>
+            <span className="text-small text-ink-2">Agreement</span>
             {outcome.data.agreement.maxTvd === null ? (
               <Badge>No exact probabilities to compare</Badge>
             ) : (
@@ -252,16 +252,16 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
           {outcome.data.agreement.pairs.length > 0 && (
             <table className="w-full text-small">
               <thead>
-                <tr className="text-left text-fg-muted">
-                  <th className="font-medium">Pair</th>
-                  <th className="text-right font-medium">TVD</th>
+                <tr className="text-left text-ink-2">
+                  <th className="py-1 font-medium">Pair</th>
+                  <th className="py-1 text-right font-medium">TVD</th>
                 </tr>
               </thead>
               <tbody>
                 {outcome.data.agreement.pairs.map((p) => (
-                  <tr key={`${p.a}-${p.b}`}>
-                    <td>{p.a} vs {p.b}</td>
-                    <td className="text-right font-mono tabular-nums">{p.tvd.toFixed(4)}</td>
+                  <tr key={`${p.a}-${p.b}`} className="border-t border-line">
+                    <td className="py-1">{p.a} vs {p.b}</td>
+                    <td className="py-1 text-right font-mono tabular-nums">{p.tvd.toFixed(4)}</td>
                   </tr>
                 ))}
               </tbody>

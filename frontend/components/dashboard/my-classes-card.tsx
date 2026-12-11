@@ -87,18 +87,18 @@ export function MyClassesCard() {
             description="Enter a join code from your instructor below."
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-line">
             {classes.data.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-line p-3">
+              <li key={c.id} className="flex items-center justify-between gap-2 py-2 first:pt-0">
                 <div className="min-w-0">
-                  <p className="truncate text-body font-medium text-fg">{c.name}</p>
-                  <p className="text-caption text-fg-muted">
+                  <p className="truncate text-body font-medium text-ink">{c.name}</p>
+                  <p className="text-meta text-ink-2">
                     {c.memberCount} {c.memberCount === 1 ? "member" : "members"} · created {formatDate(c.createdAt)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {c.role === "owner" ? (
-                    <Badge tone="violet">Owner</Badge>
+                    <Badge tone="neutral">owner</Badge>
                   ) : (
                     <Button
                       variant="ghost"
@@ -151,7 +151,7 @@ export function MyClassesCard() {
           </>
         }
       >
-        <p className="text-small text-fg-muted">Your progress is kept; only your membership is removed.</p>
+        <p className="text-small text-ink-2">Your progress is kept; only your membership is removed.</p>
       </Dialog>
     </Panel>
   );

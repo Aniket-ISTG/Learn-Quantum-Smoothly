@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "play" | "stop" | "plus" | "minus" | "x" | "check" | "chevron-right" | "chevron-left"
-  | "chevron-down" | "search" | "sparkles" | "code" | "circuit" | "book" | "trophy" | "chart"
+  | "chevron-down" | "search" | "sparkles" | "message" | "code" | "circuit" | "book" | "trophy" | "chart"
   | "users" | "log-out" | "copy" | "download" | "upload" | "undo" | "redo" | "trash" | "menu"
   | "panel-left" | "panel-right" | "panel-bottom" | "alert" | "info" | "external" | "command"
   | "bolt" | "refresh" | "flask" | "grip" | "send";
@@ -18,7 +18,8 @@ const PATHS: Record<IconName, ReactNode> = {
   "chevron-left": <path d="M15 6l-6 6 6 6" />,
   "chevron-down": <path d="M6 9l6 6 6-6" />,
   search: (<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
-  sparkles: (<><path d="M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8z" /><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" /></>),
+  message: <path d="M5.5 5h13A1.5 1.5 0 0120 6.5v8a1.5 1.5 0 01-1.5 1.5H11l-4.5 3.5V16h-1A1.5 1.5 0 014 14.5v-8A1.5 1.5 0 015.5 5z" />,
+  sparkles: <path d="M5.5 5h13A1.5 1.5 0 0120 6.5v8a1.5 1.5 0 01-1.5 1.5H11l-4.5 3.5V16h-1A1.5 1.5 0 014 14.5v-8A1.5 1.5 0 015.5 5z" />,
   code: <path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14" />,
   circuit: (<><path d="M3 8h5M16 8h5M3 16h5M16 16h5" /><rect x="8" y="5.5" width="8" height="5" rx="1.5" /><rect x="8" y="13.5" width="8" height="5" rx="1.5" /></>),
   book: (<><path d="M4 5.5A1.5 1.5 0 015.5 4H11v15H5.5A1.5 1.5 0 004 20.5z" /><path d="M20 5.5A1.5 1.5 0 0018.5 4H13v15h5.5a1.5 1.5 0 011.5 1.5z" /></>),

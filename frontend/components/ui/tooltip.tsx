@@ -28,7 +28,7 @@ export function Tooltip({
         id={id}
         role="tooltip"
         className={cn(
-          "pointer-events-none absolute z-50 whitespace-nowrap rounded-sm border border-line-strong bg-bg-raised px-2 py-1 text-caption text-fg opacity-0 transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100",
+          "pointer-events-none absolute z-50 whitespace-nowrap rounded-sm border border-line-strong bg-card px-2 py-1 text-meta text-ink shadow-sm opacity-0 transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100",
           SIDE[side],
         )}
       >

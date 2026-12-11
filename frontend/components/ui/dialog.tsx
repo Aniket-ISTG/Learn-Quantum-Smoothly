@@ -50,8 +50,8 @@ export function Dialog({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "m-auto w-[calc(100%-32px)] rounded-lg border border-line-strong bg-bg-raised p-0 text-fg",
-        "shadow-[0_24px_64px_-12px_rgb(0_0_0/0.6)] backdrop:bg-black/60",
+        "m-auto w-[calc(100%-32px)] rounded-xl border border-line-strong bg-card p-0 text-ink",
+        "shadow-float backdrop:bg-ink/20",
         SIZES[size],
       )}
     >
@@ -59,11 +59,11 @@ export function Dialog({
         <div className="flex max-h-[85dvh] flex-col">
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div className="min-w-0">
-              <h2 id={titleId} className="text-h4 font-semibold text-fg">
+              <h2 id={titleId} className="text-sub font-medium text-ink">
                 {title}
               </h2>
               {description && (
-                <p id={descId} className="mt-1 text-small text-fg-muted">
+                <p id={descId} className="mt-1 text-small text-ink-2">
                   {description}
                 </p>
               )}
@@ -72,7 +72,7 @@ export function Dialog({
               type="button"
               aria-label="Close dialog"
               onClick={onClose}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-sunken hover:text-fg"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-150 hover:bg-raised hover:text-ink"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />

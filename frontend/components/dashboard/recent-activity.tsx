@@ -35,10 +35,10 @@ function describe(a: Activity): { title: string; href: string } {
 
 function Outcome({ a, completed }: { a: Activity; completed?: ReadonlySet<string> }) {
   if (a.type === "quiz" && a.score !== null) {
-    return <span className="font-mono tabular-nums text-small text-fg">{Math.round(a.score * 100)}%</span>;
+    return <span className="font-mono tabular-nums text-small text-ink">{Math.round(a.score * 100)}%</span>;
   }
-  if (a.passed === true) return <Badge tone="success">Passed</Badge>;
-  if (a.passed === false) return <Badge tone="danger">Failed</Badge>;
+  if (a.passed === true) return <span className="font-mono text-meta text-positive">Passed</span>;
+  if (a.passed === false) return <span className="font-mono text-meta text-negative">Failed</span>;
   if (a.type === "lesson" && completed) {
     return completed.has(a.id) ? <Badge tone="success">Completed</Badge> : <Badge tone="neutral">Started</Badge>;
   }
@@ -57,21 +57,21 @@ export function RecentActivity({
   return (
     <Panel title="Recent activity">
       {items.length === 0 ? (
-        <p className="px-4 py-6 text-small text-fg-muted">No activity yet.</p>
+        <p className="px-4 py-6 text-small text-ink-2">No activity yet.</p>
       ) : (
         <ul className="divide-y divide-line">
           {items.map((a, i) => {
             const d = describe(a);
             return (
-              <li key={`${a.type}-${a.id}-${a.at}-${i}`} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="text-fg-faint">
+              <li key={`${a.type}-${a.id}-${a.at}-${i}`} className="flex items-center gap-3 px-4 py-2">
+                <span className="text-ink-3">
                   <Icon name={ICON[a.type]} />
                 </span>
-                <Link href={d.href} className="min-w-0 flex-1 truncate text-small text-fg hover:text-accent">
+                <Link href={d.href} className="min-w-0 flex-1 truncate text-small text-ink transition-colors duration-150 ease-out hover:text-accent-ink">
                   {d.title}
                 </Link>
                 <Outcome a={a} completed={completed} />
-                <span className="w-20 shrink-0 text-right text-caption text-fg-faint">{relativeTime(a.at)}</span>
+                <span className="w-20 shrink-0 text-right text-meta text-ink-3">{relativeTime(a.at)}</span>
               </li>
             );
           })}

@@ -15,9 +15,9 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 pb-6">
       <div className="min-w-0">
-        {eyebrow && <p className="text-label text-fg-faint">{eyebrow}</p>}
-        <h1 className="text-h1 font-semibold text-fg">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-lead text-fg-muted">{description}</p>}
+        {eyebrow && <p className="text-small text-ink-2">{eyebrow}</p>}
+        <h1 className="text-title font-medium text-ink">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-body text-ink-2">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>

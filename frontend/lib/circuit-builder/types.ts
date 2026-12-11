@@ -235,6 +235,8 @@ export interface CircuitGridProps {
   errorCell: CellRef | null;
   onCellActivate: (at: CellRef) => void;
   onCellDelete: (at: CellRef) => void;
+  /** Resize a multi-wire gate from the canvas. */
+  onCellResize?: (at: CellRef, span: number) => void;
   onCycleInit: (wire: number) => void;
   onEscape: () => void;
 }

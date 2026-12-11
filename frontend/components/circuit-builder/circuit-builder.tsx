@@ -34,17 +34,17 @@ export function CircuitBuilder({
       {variant === "embedded" ? (
         <>
           <BuilderToolbar {...toolbarProps} />
-          <div className="mt-4 grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
-            <div className="space-y-4">
+          <div className="mt-4 grid items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)_360px]">
+            <div className="space-y-6 rounded-xl border border-line bg-card p-4">
               <GatePalette {...b.paletteProps} />
+              <div className="border-t border-line pt-4">
+                <ParameterEditor {...b.paramProps} />
+              </div>
             </div>
-            <CircuitGrid {...b.gridProps} />
-            <div className="lg:col-start-1">
-              <ParameterEditor {...b.paramProps} />
+            <div className="min-w-0 overflow-x-auto rounded-xl border border-line bg-graph">
+              <CircuitGrid {...b.gridProps} />
             </div>
-            <div className="lg:col-start-2">
-              <ResultsPanel {...b.resultsProps} />
-            </div>
+            <ResultsPanel {...b.resultsProps} />
           </div>
         </>
       ) : (
@@ -60,12 +60,17 @@ export function CircuitBuilder({
               Clear
             </Button>
           </div>
-          <div className="mt-3 overflow-x-auto">
-            <div className={cn("[&>div]:flex [&>div]:w-max [&>div]:gap-4 [&>div>div]:!mt-0 [&>div>div>div]:flex-nowrap")}>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-3">
+            <div
+              className={cn(
+                "[&>div]:flex [&>div]:w-max [&>div]:gap-6 [&>div>div]:!mt-0",
+                "[&>div>div>div]:!max-w-none [&>div>div>div]:flex-nowrap",
+              )}
+            >
               <GatePalette {...b.paletteProps} />
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 min-w-0 overflow-x-auto rounded-xl border border-line bg-graph">
             <CircuitGrid {...b.gridProps} />
           </div>
           <div className="mt-3">

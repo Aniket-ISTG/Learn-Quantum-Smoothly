@@ -3,11 +3,10 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Wordmark } from "@/components/ui/wordmark";
 import { Field, Input } from "@/components/ui/field";
 import { ErrorState } from "@/components/ui/states";
-import { Icon } from "@/components/ui/icon";
 import { getSupabase, isAuthConfigured } from "@/lib/supabase/client";
 
 export function safeNext(raw: string | null): string | null {
@@ -51,7 +50,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!isLogin && password.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError("Password must be at least 8 characters");
       return;
     }
     setLoading(true);
@@ -87,12 +86,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="bg-grid flex min-h-dvh items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md p-6 sm:p-8">
-        <Link href="/" className="mb-6 inline-flex items-center gap-2 text-small text-fg-muted hover:text-fg">
-          <Icon name="chevron-left" size={14} />
-          Back to home
-        </Link>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-page px-4 py-12">
+      <Link href="/" aria-label="qMentor home">
+        <Wordmark />
+      </Link>
+      <div className="w-full max-w-[400px] rounded-lg border border-line bg-card p-6">
         {!isAuthConfigured ? (
           <ErrorState
             title="Sign-in is not configured"
@@ -100,22 +98,22 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
         ) : checkEmail ? (
           <div className="flex flex-col gap-3" role="status">
-            <h1 className="text-h3 font-semibold text-fg">Check your email</h1>
-            <p className="text-body text-fg-muted">
-              We sent a confirmation link to <span className="text-fg">{email}</span>. Open it to finish creating
+            <h1 className="text-sub font-medium text-ink">Check your email</h1>
+            <p className="text-body text-ink-2">
+              We sent a confirmation link to <span className="text-ink">{email}</span>. Open it to finish creating
               your account.
             </p>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate={false}>
             <div>
-              <h1 className="text-h3 font-semibold text-fg">{isLogin ? "Welcome back" : "Create your account"}</h1>
-              <p className="mt-1 text-small text-fg-muted">
-                {isLogin ? "Log in to continue learning." : "Save your progress across lessons, quizzes and challenges."}
+              <h1 className="text-sub font-medium text-ink">{isLogin ? "Sign in" : "Create your account"}</h1>
+              <p className="mt-1 text-small text-ink-2">
+                {isLogin ? "Continue your lessons and circuits" : "Save your progress across lessons, quizzes and challenges"}
               </p>
             </div>
             {callbackFailed && (
-              <p role="alert" className="rounded-sm border border-warning/45 bg-warning/10 px-3 py-2 text-small text-fg">
+              <p role="alert" className="rounded-sm border border-warning/45 px-3 py-2 text-small text-ink">
                 That confirmation link did not work or has expired. Try signing in, or sign up again.
               </p>
             )}
@@ -145,7 +143,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <Field
               label="Password"
               htmlFor="password"
-              hint={isLogin ? undefined : "At least 8 characters."}
+              hint={isLogin ? undefined : "At least 8 characters"}
               error={error ?? undefined}
             >
               <Input
@@ -160,21 +158,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </Field>
-            <Button type="submit" variant="primary" size="lg" loading={loading}>
-              {isLogin ? "Log in" : "Create account"}
+            <Button type="submit" variant="primary" size="md" loading={loading} className="w-full">
+              {isLogin ? "Sign in" : "Create account"}
             </Button>
-            {!isLogin && (
-              <p className="text-caption text-fg-faint">Instructor access is granted by an administrator.</p>
-            )}
-            <p className="text-small text-fg-muted">
-              {isLogin ? "New here? " : "Already have an account? "}
-              <Link href={otherHref} className="text-accent hover:underline">
-                {isLogin ? "Create an account" : "Log in"}
-              </Link>
-            </p>
+            {!isLogin && <p className="text-meta text-ink-3">Instructor access is granted by an administrator</p>}
+            <ButtonLink href={otherHref} variant="ghost" size="md" className="w-full">
+              {isLogin ? "New here? Create an account" : "Already have an account? Sign in"}
+            </ButtonLink>
           </form>
         )}
-      </Card>
+      </div>
     </main>
   );
 }

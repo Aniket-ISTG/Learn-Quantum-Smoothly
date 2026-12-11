@@ -1,22 +1,22 @@
 import { Hero } from "@/components/landing/hero";
 import {
-  Bento,
   Capabilities,
   CtaBand,
   CurriculumStrip,
+  Features,
+  ProofStrip,
   SiteFooter,
   SiteHeader,
-  ProofStrip,
 } from "@/components/landing/sections";
 
 export default function RootPage() {
   return (
-    <div className="min-h-dvh bg-bg text-fg">
+    <div className="min-h-dvh bg-paper text-ink">
       <SiteHeader />
       <main>
         <Hero />
         <ProofStrip />
-        <Bento />
+        <Features />
         <CurriculumStrip />
         <Capabilities />
         <CtaBand />

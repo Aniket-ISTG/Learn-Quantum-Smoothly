@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { HttpError, CODES } = require("./http");
+const { getAuthClient } = require("./supabase");
 
 const CACHE_TTL_MS = 60 * 1000;
 const CACHE_MAX = 1000;
@@ -27,8 +28,9 @@ function tokenExpMs(token) {
  * @returns {Promise<import("./types").AuthUser | null>} null when no header
  */
 async function authenticate(req, deps) {
-  if (!deps || !deps.supabase) {
-    throw new HttpError(CODES.DATA_NOT_CONFIGURED, "Data service is not configured.");
+  const authClient = deps && "authClient" in deps ? deps.authClient : getAuthClient();
+  if (!authClient) {
+    throw new HttpError(CODES.DATA_NOT_CONFIGURED, "Sign-in verification is not configured.");
   }
   const header = req.headers && req.headers.authorization;
   if (!header) return null;
@@ -46,7 +48,7 @@ async function authenticate(req, deps) {
 
   let res;
   try {
-    res = await deps.supabase.auth.getUser(token);
+    res = await authClient.auth.getUser(token);
   } catch (err) {
     console.error("auth.getUser failed:", err && err.name);
     throw new HttpError(CODES.UNAUTHORIZED, "Invalid or expired token.");
@@ -54,7 +56,14 @@ async function authenticate(req, deps) {
   const u = res && res.data && res.data.user;
   if (!res || res.error || !u) throw new HttpError(CODES.UNAUTHORIZED, "Invalid or expired token.");
 
-  const profile = deps.store ? await deps.store.getProfile(u.id) : null;
+  let profile = null;
+  if (deps.store) {
+    try {
+      profile = await deps.store.getProfile(u.id);
+    } catch (err) {
+      console.error("auth.getProfile failed:", (err && (err.code || err.name)) || "unknown");
+    }
+  }
   /** @type {import("./types").AuthUser} */
   const user = {
     id: u.id,

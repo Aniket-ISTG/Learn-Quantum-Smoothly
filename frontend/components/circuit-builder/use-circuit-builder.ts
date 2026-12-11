@@ -51,7 +51,7 @@ export interface UseCircuitBuilderResult {
   load: (c: QuirkCircuit | string) => string | null;
   paletteProps: GatePaletteProps;
   gridProps: CircuitGridProps;
-  paramProps: ParameterEditorProps & { key: string };
+  paramProps: ParameterEditorProps;
   toolbarProps: BuilderToolbarProps;
   resultsProps: ResultsPanelProps;
   drag: DragState | null;
@@ -223,13 +223,11 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
       errorCell,
       onCellActivate,
       onCellDelete: removeAt,
+      onCellResize: (at: CellRef, span: number) => dispatch({ type: "setSpan", at, span }),
       onCycleInit: (wire: number) => dispatch({ type: "cycleInit", wire }),
       onEscape,
     },
     paramProps: {
-      key: selection
-        ? `${selection.at.col}:${selection.at.wire}:${selection.gate.arg ?? ""}:${selection.gate.span}`
-        : "none",
       selection,
       qubits: present.qubits,
       onArgChange: (arg) => selection && dispatch({ type: "setArg", at: selection.at, arg }),

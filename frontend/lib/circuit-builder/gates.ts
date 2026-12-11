@@ -92,12 +92,12 @@ export const PALETTE_GROUPS: { title: string; gates: GateKey[] }[] = [
 ];
 
 export const FAMILY_CLASSES: Record<GateFamily, string> = {
-  basic: "gate-single",
-  rotation: "gate-phase",
-  link: "gate-multi",
-  measure: "gate-measure",
-  display: "gate-display",
-  arithmetic: "gate-multi",
+  basic: "fam-basic",
+  rotation: "fam-rotation",
+  link: "fam-link",
+  measure: "fam-measure",
+  display: "fam-display",
+  arithmetic: "fam-arith",
 };
 
 // Quirk IDs for single-ID gates.

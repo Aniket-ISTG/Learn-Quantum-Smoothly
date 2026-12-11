@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { authenticate, clearAuthCache } = require("../lib/auth");
-const { getServiceClient } = require("../lib/supabase");
+const { getAuthClient } = require("../lib/supabase");
 const { HttpError } = require("../lib/http");
 
 function jwt(payload) {
@@ -11,7 +11,7 @@ function jwt(payload) {
 
 function fakeDeps({ user, error = null, profile } = {}) {
   const calls = { getUser: 0, getProfile: 0 };
-  const supabase = {
+  const authClient = {
     auth: {
       getUser: async () => {
         calls.getUser++;
@@ -22,10 +22,11 @@ function fakeDeps({ user, error = null, profile } = {}) {
   const store = {
     getProfile: async () => {
       calls.getProfile++;
+      if (profile instanceof Error) throw profile;
       return profile ?? null;
     },
   };
-  return { deps: { supabase, store }, calls };
+  return { deps: { authClient, store }, calls };
 }
 const reqWith = (h) => ({ headers: h ? { authorization: h } : {} });
 const rejects = (p, code, status) =>
@@ -95,27 +96,60 @@ test("cache lasts at most 60 s", async () => {
   assert.equal(calls.getUser, 2);
 });
 
-test("null supabase is 503 with and without header", async () => {
-  const deps = { supabase: null, store: null };
+test("no auth client is 503 with and without header", async () => {
+  const deps = { authClient: null, store: null };
   await rejects(authenticate(reqWith(), deps), "DATA_NOT_CONFIGURED", 503);
   await rejects(authenticate(reqWith("Bearer x"), deps), "DATA_NOT_CONFIGURED", 503);
 });
 
-test("getServiceClient is null without env", () => {
-  const keep = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_ROLE_KEY };
+test("a service client alone does not verify tokens", async () => {
+  const keep = { u: process.env.SUPABASE_URL, a: process.env.SUPABASE_ANON_KEY };
   try {
     delete process.env.SUPABASE_URL;
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    assert.equal(getServiceClient(), null);
-    process.env.SUPABASE_URL = "http://localhost:1";
-    assert.equal(getServiceClient(), null);
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "k";
-    const c = getServiceClient();
-    assert.ok(c && typeof c.from === "function");
-    assert.equal(getServiceClient(), c);
+    delete process.env.SUPABASE_ANON_KEY;
+    const deps = { supabase: { auth: { getUser: async () => ({ data: { user: { id: "u1" } }, error: null }) } }, store: null };
+    await rejects(authenticate(reqWith("Bearer x"), deps), "DATA_NOT_CONFIGURED", 503);
   } finally {
-    for (const [n, v] of [["SUPABASE_URL", keep.u], ["SUPABASE_SERVICE_ROLE_KEY", keep.k]]) {
+    for (const [n, v] of [["SUPABASE_URL", keep.u], ["SUPABASE_ANON_KEY", keep.a]]) {
       if (v === undefined) delete process.env[n]; else process.env[n] = v;
+    }
+  }
+});
+
+test("a throwing getProfile gives a learner with null displayName", async () => {
+  const { deps } = fakeDeps({ user: { id: "u1", email: "a@b.c" }, profile: Object.assign(new Error("relation missing"), { code: "42P01" }) });
+  const origErr = console.error;
+  const logged = [];
+  console.error = (...a) => logged.push(a.join(" "));
+  try {
+    const u = await authenticate(reqWith("Bearer tok"), deps);
+    assert.equal(u.id, "u1");
+    assert.equal(u.role, "learner");
+    assert.equal(u.displayName, null);
+  } finally {
+    console.error = origErr;
+  }
+  assert.ok(logged.some((l) => l.includes("42P01")));
+  assert.ok(!logged.some((l) => l.includes("relation missing")));
+});
+
+test("getAuthClient needs url and anon key, ignores the service key, and caches", () => {
+  const names = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
+  const keep = Object.fromEntries(names.map((n) => [n, process.env[n]]));
+  try {
+    for (const n of names) delete process.env[n];
+    assert.equal(getAuthClient(), null);
+    process.env.SUPABASE_URL = "http://localhost:1";
+    assert.equal(getAuthClient(), null);
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    assert.equal(getAuthClient(), null);
+    process.env.SUPABASE_ANON_KEY = "anon";
+    const c = getAuthClient();
+    assert.ok(c && typeof c.auth.getUser === "function");
+    assert.equal(getAuthClient(), c);
+  } finally {
+    for (const n of names) {
+      if (keep[n] === undefined) delete process.env[n]; else process.env[n] = keep[n];
     }
   }
 });

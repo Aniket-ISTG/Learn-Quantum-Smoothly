@@ -57,6 +57,8 @@ export function ResizablePanel({
   id,
   defaultSize,
   minSize,
+  maxSize,
+  unit = "%",
   collapsible,
   panelRef,
   className,
@@ -65,16 +67,20 @@ export function ResizablePanel({
   id: string;
   defaultSize: number;
   minSize?: number;
+  maxSize?: number;
+  unit?: "%" | "px";
   collapsible?: boolean;
   panelRef?: RefObject<PanelImperativeHandle | null>;
   className?: string;
   children: ReactNode;
 }) {
+  const size = (n: number) => (unit === "px" ? n : `${n}%`);
   return (
     <Panel
       id={id}
-      defaultSize={`${defaultSize}%`}
-      minSize={minSize === undefined ? undefined : `${minSize}%`}
+      defaultSize={size(defaultSize)}
+      minSize={minSize === undefined ? undefined : size(minSize)}
+      maxSize={maxSize === undefined ? undefined : size(maxSize)}
       collapsible={collapsible}
       panelRef={panelRef}
       className={className}

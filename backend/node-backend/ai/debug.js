@@ -4,7 +4,7 @@
 const { object, text, list } = require("./helpers.js");
 const prompts = require("./prompts.js");
 
-const tutorRules = prompts.tutorRules || `You are Qubit Lab's Quantum Computing Tutor.
+const tutorRules = prompts.tutorRules || `You are qMentor's Quantum Computing Tutor.
 Explain mistakes instead of simply giving answers. Stay concise.`;
 
 const MAX_CODE = 12 * 1024;

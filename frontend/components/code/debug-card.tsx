@@ -57,7 +57,7 @@ export function DebugCard({ code, framework, run }: { code: string; framework: F
     <div className="flex flex-col gap-3">
       {state === "idle" && (
         <div>
-          <Button variant="primary" size="sm" icon="sparkles" onClick={explain}>
+          <Button variant="primary" size="sm" icon="message" onClick={explain}>
             Explain this error
           </Button>
         </div>
@@ -69,27 +69,27 @@ export function DebugCard({ code, framework, run }: { code: string; framework: F
       {state === "done" && data && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-body font-medium text-fg">{data.summary}</p>
-            <Badge tone={data.source === "ai" ? "accent" : "neutral"}>{data.source}</Badge>
-            {data.line !== null && <Badge tone="warning">line {data.line}</Badge>}
+            <p className="text-body font-medium text-ink">{data.summary}</p>
+            <Badge>{data.source === "ai" ? "AI explanation" : "Rule-based"}</Badge>
+            {data.line !== null && <Badge>line {data.line}</Badge>}
           </div>
           <section>
-            <h3 className="text-label text-fg-muted">Likely cause</h3>
-            <p className="text-small text-fg">{data.likelyCause}</p>
+            <h3 className="text-small font-medium text-ink-2">Likely cause</h3>
+            <p className="text-small text-ink">{data.likelyCause}</p>
           </section>
           {data.fixes.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-label text-fg-muted">Fixes</h3>
+              <h3 className="text-small font-medium text-ink-2">Fixes</h3>
               {data.fixes.map((f, i) => (
                 <div key={i} className="flex flex-col gap-2">
-                  <p className="text-small text-fg">{f.description}</p>
+                  <p className="text-small text-ink">{f.description}</p>
                   {f.code && <CodeBlock code={f.code} language="python" title="Suggested fix" />}
                 </div>
               ))}
             </section>
           )}
           {data.concepts.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Related concepts">
+            <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Related concepts">
               {data.concepts.map((c) => (
                 <li key={c}>
                   <Badge>{c}</Badge>

@@ -1,6 +1,8 @@
 "use client";
 
 import type { Complex } from "@/lib/circuit-builder/types";
+import { cn } from "@/lib/ui/cn";
+import { formatProb } from "./results-diff";
 
 const EPS = 1e-9;
 const MAX_ROWS = 64;
@@ -14,10 +16,13 @@ export function AmplitudeTable({
   amplitudes,
   qubits,
   deferred,
+  changed,
 }: {
   amplitudes: Complex[];
   qubits: number;
   deferred: boolean;
+  /** Basis indexes whose amplitude changed on the last edit; empty once the highlight fades. */
+  changed?: ReadonlySet<number>;
 }) {
   const nonZero = amplitudes
     .map((a, i) => ({ a, i, mag: Math.hypot(a[0], a[1]) }))
@@ -27,26 +32,42 @@ export function AmplitudeTable({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left font-mono text-caption tabular-nums text-fg">
+        <table className="w-full text-left font-mono text-meta tabular-nums text-ink">
           <thead>
-            <tr className="text-fg-faint">
-              <th className="pr-3 font-semibold">Basis</th>
-              <th className="pr-3 font-semibold">Amplitude</th>
-              <th className="pr-3 text-right font-semibold">|a|</th>
-              <th className="pr-3 text-right font-semibold">Phase</th>
-              <th className="text-right font-semibold">P</th>
+            <tr className="text-ink-2">
+              <th className="px-2 py-1 font-normal">Basis</th>
+              <th className="px-2 py-1 font-normal">Amplitude</th>
+              <th className="px-2 py-1 font-normal">Phase</th>
+              <th className="px-2 py-1 text-right font-normal">Probability</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ a, i, mag }) => {
               const phase = (Math.atan2(a[1], a[0]) * 180) / Math.PI;
+              const hue = Math.round(((phase % 360) + 360) % 360);
+              const phaseText = `${phase.toFixed(1).replace("-", "−")}°`;
               return (
-                <tr key={i}>
-                  <td className="pr-3">{`|${i.toString(2).padStart(qubits, "0")}⟩`}</td>
-                  <td className="whitespace-nowrap pr-3">{formatAmp(a)}</td>
-                  <td className="pr-3 text-right">{mag.toFixed(3)}</td>
-                  <td className="pr-3 text-right text-accent-2">{`${phase.toFixed(1)}°`}</td>
-                  <td className="text-right text-accent">{`${(mag * mag * 100).toFixed(1)}%`}</td>
+                <tr
+                  key={i}
+                  data-amp-changed={changed?.has(i) || undefined}
+                  className={cn(
+                    "h-7 transition-colors duration-200 ease-out",
+                    changed?.has(i) && "bg-accent-soft",
+                  )}
+                >
+                  <td className="px-2">{`|${i.toString(2).padStart(qubits, "0")}⟩`}</td>
+                  <td className="whitespace-nowrap px-2">{formatAmp(a)}</td>
+                  <td className="whitespace-nowrap px-2">
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="size-3 shrink-0 rounded-sm"
+                        style={{ backgroundColor: `hsl(${hue} 65% 45%)` }}
+                      />
+                      <span className="text-ink-2">{phaseText}</span>
+                    </span>
+                  </td>
+                  <td className="px-2 text-right">{formatProb(mag * mag)}</td>
                 </tr>
               );
             })}
@@ -54,12 +75,12 @@ export function AmplitudeTable({
         </table>
       </div>
       {nonZero.length > MAX_ROWS && (
-        <p className="mt-2 text-caption text-fg-faint">
+        <p className="mt-2 font-mono text-meta tabular-nums text-ink-3">
           {`Showing ${rows.length} of ${nonZero.length} non-zero states`}
         </p>
       )}
       {deferred && (
-        <p className="mt-2 text-caption text-fg-faint">
+        <p className="mt-2 text-meta text-ink-3">
           Deferred-measurement state: Measure does not collapse it here
         </p>
       )}

@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { Wordmark } from "@/components/ui/wordmark";
 import { useMe } from "@/lib/api/use-resource";
 import { toggleTutor, useTutorDock } from "@/lib/ai/tutor-context";
 import { openPalette } from "@/lib/shell/palette-store";
@@ -26,7 +27,7 @@ export function TopBar() {
   const items = NAV.filter((n) => !n.instructorOnly || role === "instructor");
 
   return (
-    <header className="surface-glass flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg/80 px-4">
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-card px-4">
       <IconButton
         icon="menu"
         label="Open navigation"
@@ -34,9 +35,8 @@ export function TopBar() {
         className="md:hidden"
         onClick={() => setMenuOpen(true)}
       />
-      <Link href="/" className="flex items-center gap-2 text-body font-semibold text-fg">
-        <span aria-hidden="true" className="font-mono text-accent">|ψ⟩</span>
-        Qubit Lab
+      <Link href="/" aria-label="qMentor home" className="flex items-center">
+        <Wordmark />
       </Link>
       <nav aria-label="Main" className="ml-4 hidden h-full items-stretch gap-5 md:flex">
         {items.map((n) => {
@@ -47,8 +47,8 @@ export function TopBar() {
               href={n.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex items-center border-b-2 text-small transition-colors duration-150",
-                active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg",
+                "inline-flex items-center border-b-2 text-body transition-colors duration-150",
+                active ? "border-accent text-ink" : "border-transparent text-ink-2 hover:text-ink",
               )}
             >
               {n.label}
@@ -57,20 +57,21 @@ export function TopBar() {
         })}
       </nav>
       <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="search"
           onClick={openPalette}
           aria-label="Open command palette"
-          className="hidden h-8 items-center gap-2 rounded-sm border border-line px-2.5 text-small text-fg-muted hover:border-line-strong hover:text-fg sm:inline-flex"
+          className="hidden sm:inline-flex"
         >
-          <Icon name="search" />
           Search
           <Kbd>⌘K</Kbd>
-        </button>
+        </Button>
         <IconButton icon="search" label="Open command palette" size="sm" className="sm:hidden" onClick={openPalette} />
         <IconButton
-          icon="sparkles"
-          label="Toggle AI tutor"
+          icon="message"
+          label="Tutor"
           size="sm"
           active={dock.open}
           onClick={toggleTutor}
@@ -78,7 +79,7 @@ export function TopBar() {
         <UserMenu />
       </div>
       <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation" size="sm">
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-0.5">
           {items.map((n) => (
             <li key={n.href}>
               <Link
@@ -86,8 +87,8 @@ export function TopBar() {
                 onClick={() => setMenuOpen(false)}
                 aria-current={isActive(pathname, n.href) ? "page" : undefined}
                 className={cn(
-                  "flex h-10 items-center gap-3 rounded-sm px-3 text-body hover:bg-bg-sunken",
-                  isActive(pathname, n.href) ? "text-fg" : "text-fg-muted",
+                  "flex h-9 items-center gap-2 rounded-md px-3 text-body transition-colors duration-150 hover:bg-raised",
+                  isActive(pathname, n.href) ? "bg-accent-soft text-ink" : "text-ink-2",
                 )}
               >
                 <Icon name={n.icon} />

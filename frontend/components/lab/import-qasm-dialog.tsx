@@ -107,7 +107,7 @@ export function ImportQasmDialog({
           spellCheck={false}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "import-qasm-text-error" : undefined}
-          className="py-2 font-mono text-small"
+          className="bg-sunken! py-2 font-mono text-small"
         />
       </Field>
     </Dialog>

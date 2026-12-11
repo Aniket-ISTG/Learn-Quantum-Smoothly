@@ -136,10 +136,42 @@ export const TIMEOUT_ERROR = (): ApiError =>
     code: "TIMEOUT",
   });
 
+/** Routes that need the backend's saved-data store (Supabase service key + migration). */
+const DATA_PATHS = [/^\/api\/me$/, /^\/api\/progress(\/|$)/, /^\/api\/analytics(\/|$)/, /^\/api\/classes(\/|$)/];
+
+let dataCheck: Promise<boolean> | null = null;
+
+/**
+ * Asks /health once per page load whether saved data is set up. When the backend says
+ * it is not, data routes fail locally instead of sending requests that can only 503.
+ * Any doubt (network error, old backend without the flag) counts as available.
+ */
+function dataAvailable(): Promise<boolean> {
+  dataCheck ??= fetch(API_BASE + "/health")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j: unknown) => !(isRecord(j) && j.dataConfigured === false))
+    .catch(() => true);
+  return dataCheck;
+}
+
+/** Forget the cached /health answer (tests, or after the backend is reconfigured). */
+export function resetDataCheck(): void {
+  dataCheck = null;
+}
+
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, auth = false, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = opts;
 
+
   const headers: Record<string, string> = await authHeaders(auth);
+  if (DATA_PATHS.some((re) => re.test(path)) && !(await dataAvailable())) {
+    throw new ApiError({
+      kind: "http",
+      status: 503,
+      code: "DATA_NOT_CONFIGURED",
+      message: "Saved data is not set up on this server.",
+    });
+  }
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const t = withTimeout(timeoutMs, signal);

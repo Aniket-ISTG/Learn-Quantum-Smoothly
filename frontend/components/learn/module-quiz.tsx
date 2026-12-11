@@ -8,7 +8,6 @@ import { errorMessage } from "@/lib/api/client";
 import type { Question, QuizAnswers, QuizAttemptResult } from "@/lib/api/types";
 import { useResource } from "@/lib/api/use-resource";
 import { PageHeader, ReadingPage } from "@/components/shell/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -52,7 +51,6 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
   );
   const header = (
     <PageHeader
-      eyebrow="Module quiz"
       title={quiz.data?.quiz.title ?? `${meta?.title ?? moduleId} quiz`}
       description="Graded on the server. Answer every question to submit."
       actions={back}
@@ -131,11 +129,11 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
     <ReadingPage className="max-w-[720px]">
       {header}
       {result && (
-        <Card className="mb-6 flex flex-wrap items-center justify-between gap-4 p-5" role="status">
+        <Card className="mb-6 flex flex-wrap items-center justify-between gap-4" role="status">
           <div>
-            <p className="text-label text-fg-faint">Score</p>
-            <p className="font-mono text-h2 tabular-nums text-fg">{Math.round(result.score * 100)}%</p>
-            <p className="text-small text-fg-muted">
+            <p className="text-small text-ink-2">Score</p>
+            <p className="font-mono text-title tabular-nums text-ink">{Math.round(result.score * 100)}%</p>
+            <p className="text-small text-ink-2">
               {result.correct} of {result.total} correct
             </p>
           </div>
@@ -154,10 +152,10 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
           const val = draft[q.id];
           return (
             <li key={q.id}>
-              <Card className="p-5">
+              <Card>
                 <fieldset disabled={locked} className="min-w-0">
                   <legend className="mb-3 flex w-full items-start gap-3">
-                    <span className="font-mono text-small tabular-nums text-fg-faint">{i + 1}.</span>
+                    <span className="font-mono text-small tabular-nums text-ink-3">{i + 1}.</span>
                     <Markdown className="min-w-0 flex-1">{q.prompt}</Markdown>
                   </legend>
                   {q.type === "numeric" ? (
@@ -179,14 +177,14 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
                         return (
                           <label
                             key={c.id}
-                            className="flex cursor-pointer items-start gap-3 rounded-sm border border-line px-3 py-2 text-body text-fg hover:border-line-strong has-[:checked]:border-accent"
+                            className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md border border-line bg-card px-3 py-1.5 text-body text-ink transition-colors duration-150 ease-out hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
                           >
                             <input
                               type={multi ? "checkbox" : "radio"}
                               name={q.id}
                               value={c.id}
                               checked={checked}
-                              className="mt-1 accent-[var(--color-accent)]"
+                              className="shrink-0 accent-[var(--color-accent)]"
                               onChange={() =>
                                 setDraft((d) => {
                                   if (!multi) return { ...d, [q.id]: c.id };
@@ -207,7 +205,9 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
                 </fieldset>
                 {r && (
                   <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
-                    <Badge tone={r.correct ? "success" : "danger"}>{r.correct ? "Correct" : "Incorrect"}</Badge>
+                    <p className={r.correct ? "text-small font-medium text-positive" : "text-small font-medium text-negative"}>
+                      {r.correct ? "Correct" : "Incorrect"}
+                    </p>
                     {r.explanation && <Markdown>{r.explanation}</Markdown>}
                   </div>
                 )}
@@ -229,7 +229,7 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
             <Button variant="primary" loading={submitting} disabled={!allAnswered || submitting} onClick={submit}>
               Submit
             </Button>
-            {!allAnswered && <span className="text-small text-fg-muted">Answer all questions to submit.</span>}
+            {!allAnswered && <span className="text-small text-ink-2">Answer all questions to submit.</span>}
           </div>
         </div>
       )}

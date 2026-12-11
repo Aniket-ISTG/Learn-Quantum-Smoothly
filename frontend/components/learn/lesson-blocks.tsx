@@ -14,14 +14,9 @@ import { Panel } from "@/components/ui/panel";
 import { ProbabilityBars } from "@/components/viz/probability-bars";
 
 const CALLOUT: Record<"note" | "insight" | "warning", string> = {
-  note: "border-accent",
-  insight: "border-accent-2",
-  warning: "border-warning",
-};
-const CALLOUT_TITLE: Record<"note" | "insight" | "warning", string> = {
-  note: "text-accent",
-  insight: "text-accent-2",
-  warning: "text-warning",
+  note: "border-l-ink-3",
+  insight: "border-l-accent",
+  warning: "border-l-warning",
 };
 
 type CircuitBlock = Extract<Block, { kind: "circuit" }>;
@@ -59,9 +54,9 @@ function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: Less
           </ButtonLink>
         </>
       }
-      bodyClassName="p-3 space-y-3"
+      bodyClassName="space-y-4 p-4"
     >
-      <Markdown>{block.md}</Markdown>
+      <Markdown size="lesson">{block.md}</Markdown>
       <CircuitBuilder
         key={resetKey}
         variant="compact"
@@ -70,7 +65,7 @@ function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: Less
         onCircuitChange={onChange}
       />
       <div>
-        <p className="text-label text-fg-muted mb-1">Expected</p>
+        <p className="mb-1 text-small text-ink-2">Expected</p>
         <ProbabilityBars
           series={[{ id: "expected", label: "Expected", values: block.expect }]}
           ariaLabel={`Expected outcome probabilities for ${block.title}`}
@@ -84,7 +79,7 @@ function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: Less
 function CodePanel({ block }: { block: CodeBlockData }) {
   return (
     <div className="space-y-2">
-      {block.md ? <Markdown>{block.md}</Markdown> : null}
+      {block.md ? <Markdown size="lesson">{block.md}</Markdown> : null}
       <CodeBlock code={block.code} language="python" title={block.title} copy />
       <ButtonLink
         href="/code"
@@ -102,24 +97,45 @@ function CodePanel({ block }: { block: CodeBlockData }) {
 export function LessonBlocks({ blocks, lessonId }: { blocks: Block[]; lessonId: LessonId }) {
   return (
     <div className="space-y-6">
-      {blocks.map((b, i) => {
+      {blocks.map((b, i) => (
+        <div key={i} id={blockAnchor(i)} className="scroll-mt-20">
+          {renderBlock(b, i, lessonId)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Anchor id of the i-th block, used by the lesson outline. */
+export function blockAnchor(i: number): string {
+  return `b-${i}`;
+}
+
+function renderBlock(b: Block, i: number, lessonId: LessonId) {
         switch (b.kind) {
           case "text":
-            return <Markdown key={i}>{b.md}</Markdown>;
+            return (
+              <Markdown key={i} size="lesson">
+                {b.md}
+              </Markdown>
+            );
           case "math":
             return (
               <figure key={i} className="space-y-1">
                 <div className="overflow-x-auto">
                   <Tex tex={b.tex} display />
                 </div>
-                {b.caption ? <figcaption className="text-caption text-fg-muted text-center">{b.caption}</figcaption> : null}
+                {b.caption ? <figcaption className="text-center text-meta text-ink-3">{b.caption}</figcaption> : null}
               </figure>
             );
           case "callout":
             return (
-              <aside key={i} className={cn("rounded-md border-l-2 bg-bg-raised px-4 py-3", CALLOUT[b.tone])}>
-                <p className={cn("text-label mb-1", CALLOUT_TITLE[b.tone])}>{b.title}</p>
-                <Markdown>{b.md}</Markdown>
+              <aside
+                key={i}
+                className={cn("rounded-lg border border-l-2 border-line bg-card px-4 py-3", CALLOUT[b.tone])}
+              >
+                <p className="mb-1 text-small font-medium text-ink">{b.title}</p>
+                <Markdown size="lesson">{b.md}</Markdown>
               </aside>
             );
           case "circuit":
@@ -127,7 +143,4 @@ export function LessonBlocks({ blocks, lessonId }: { blocks: Block[]; lessonId: 
           case "code":
             return <CodePanel key={i} block={b} />;
         }
-      })}
-    </div>
-  );
 }

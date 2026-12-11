@@ -4,7 +4,9 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
+import sandbox
 from sandbox import _bwrap_path, parse_error, run_python
 
 ALLOWED_ENV = [
@@ -118,6 +120,27 @@ class RunPythonTests(unittest.TestCase):
         time.sleep(3)
         self.assertFalse(os.path.exists(marker))
 
+    @unittest.skipUnless(_bwrap_path(), "bwrap not usable here")
+    def test_other_runs_workdir_invisible_and_no_net(self):
+        other = tempfile.mkdtemp(prefix="lqs-run-other-")
+        self.addCleanup(shutil.rmtree, other, True)
+        open(os.path.join(other, "main.py"), "w").write("secret")
+        code = (
+            "import glob, socket\n"
+            "print(len(glob.glob('/tmp/lqs-run-other-*/main.py')))\n"
+            "try:\n    socket.create_connection(('127.0.0.1', 9), 1)\n"
+            "except OSError as e:\n    print('net-blocked')\n"
+        )
+        r = run_python(code)
+        self.assertEqual(r["stdout"].split()[0], "0", r["stderr"])
+        if sandbox._NET:
+            self.assertIn("net-blocked", r["stdout"])
+
+    def test_nproc_limit_set(self):
+        r = run_python("import resource\nprint(resource.getrlimit(resource.RLIMIT_NPROC)[0])",
+                       limits={"nproc": 77})
+        self.assertEqual(r["stdout"].strip(), "77", r["stderr"])
+
     def test_file_size_limit(self):
         code = "open('big.bin', 'wb').write(b'0' * (2 * 1024 * 1024))\nprint('ok')"
         r = run_python(code)
@@ -127,6 +150,34 @@ class RunPythonTests(unittest.TestCase):
     def test_extra_files(self):
         r = run_python("print(open('data.txt').read())", files={"data.txt": "7"})
         self.assertEqual(r["stdout"].strip(), "7")
+
+
+class FallbackTests(unittest.TestCase):
+    """bwrap unusable: warn once, run on the plain path, or fail hard."""
+
+    def setUp(self):
+        self._saved = (sandbox._BWRAP, sandbox._NET)
+        sandbox._BWRAP = None
+        self.addCleanup(lambda: setattr(sandbox, "_BWRAP", self._saved[0]))
+        self.addCleanup(lambda: setattr(sandbox, "_NET", self._saved[1]))
+
+    def test_fallback_warns_once_and_runs(self):
+        with mock.patch("sandbox.shutil.which", return_value=None), \
+                self.assertLogs("sandbox", "WARNING") as cm:
+            r = run_python("print('hi')")
+            run_python("print('again')")
+        self.assertEqual(r["stdout"].strip(), "hi")
+        self.assertEqual(len(cm.records), 1)
+        self.assertIn("NOT isolated", cm.records[0].getMessage())
+
+    def test_require_isolation_is_hard_error(self):
+        with mock.patch("sandbox.shutil.which", return_value=None), \
+                mock.patch.dict(os.environ, {"EXEC_REQUIRE_ISOLATION": "1"}), \
+                self.assertLogs("sandbox", "WARNING"):
+            with self.assertRaises(RuntimeError):
+                _bwrap_path()
+            with self.assertRaises(RuntimeError):
+                run_python("print(1)")
 
 
 class ParseErrorTests(unittest.TestCase):

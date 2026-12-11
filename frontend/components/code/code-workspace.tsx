@@ -238,8 +238,8 @@ export function CodeWorkspace() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-bg-raised px-3 py-2">
-        <Select aria-label="Mode" className="w-40" value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-card px-3 py-2">
+        <Select aria-label="Mode" className="h-8! min-h-8! w-40 text-small!" value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
           {MODES.map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
@@ -255,18 +255,18 @@ export function CodeWorkspace() {
               backends={backends.data}
               deviceId={deviceId}
               onDeviceChange={setDeviceId}
-              className="w-48 flex-row"
+              className="w-48 flex-row [&_select]:h-8 [&_select]:min-h-8 [&_select]:text-small"
             />
             <Input
               aria-label="Shots"
-              className="w-24"
+              className="h-8! min-h-8! w-24 font-mono text-small! tabular-nums"
               inputMode="numeric"
               value={shots}
               onChange={(e) => setShots(e.target.value)}
               aria-invalid={!shotsOk}
             />
-            <label className="flex items-center gap-1.5 text-small text-fg-muted">
-              <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
+            <label className="flex min-h-8 items-center gap-2 text-small text-ink-2">
+              <input type="checkbox" className="accent-accent" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
               Compare
             </label>
           </>
@@ -274,21 +274,22 @@ export function CodeWorkspace() {
           <Badge>{RUNS_ON[mode]}</Badge>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" size="sm" icon="undo" onClick={reset}>
+          <Button variant="secondary" size="sm" icon="undo" onClick={reset}>
             Reset template
           </Button>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            icon="sparkles"
+            icon="message"
             onClick={() => {
               publishTutorContext({ code: { framework: mode, source: text, lastRun: codeResult } });
               openTutor({ mode: "explain" });
             }}
           >
-            Ask tutor
+            Explain
           </Button>
           <Button
+            variant="primary"
             size="sm"
             icon="play"
             loading={status === "running"}
@@ -302,7 +303,7 @@ export function CodeWorkspace() {
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <ResizableGroup key={orientation} id="code-main" orientation={orientation} className="h-full min-h-0 overflow-hidden">
-          <ResizablePanel id="code-editor" defaultSize={60} minSize={25}>
+          <ResizablePanel id="code-editor" defaultSize={60} minSize={25} className="min-h-0">
             <CodeEditor
               value={text}
               onChange={onChange}
@@ -313,7 +314,7 @@ export function CodeWorkspace() {
             />
           </ResizablePanel>
           <ResizeHandle label="Resize editor and output" />
-          <ResizablePanel id="code-output" defaultSize={40} minSize={20}>
+          <ResizablePanel id="code-output" defaultSize={40} minSize={20} className="min-h-0">
             <RunOutput status={status} result={result} error={error} elapsedS={elapsedS} debug={debug} />
           </ResizablePanel>
         </ResizableGroup>

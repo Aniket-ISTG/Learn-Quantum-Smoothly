@@ -56,7 +56,7 @@ export function RecommendationsCard() {
             disabled={loading}
             onChange={(e) => setNote(e.target.value)}
           />
-          <Button icon="sparkles" loading={loading} onClick={run}>
+          <Button loading={loading} onClick={run}>
             {state.status === "success" ? "Refresh" : "Suggest my next steps"}
           </Button>
         </div>
@@ -74,25 +74,23 @@ export function RecommendationsCard() {
         {state.status === "success" && (
           <div className="flex flex-col gap-3" aria-live="polite">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-small text-fg">{state.data.summary}</p>
-              <Badge tone={state.data.source === "ai" ? "accent" : "neutral"}>
-                {state.data.source === "ai" ? "AI" : "Rules"}
-              </Badge>
+              <p className="text-small text-ink">{state.data.summary}</p>
+              <span className="shrink-0 font-mono text-meta text-ink-3">{state.data.source === "ai" ? "ai" : "rules"}</span>
             </div>
             {state.data.recommendations.length === 0 ? (
-              <p className="text-small text-fg-muted">No recommendations right now.</p>
+              <p className="text-small text-ink-2">No recommendations right now.</p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="divide-y divide-line">
                 {state.data.recommendations.map((r, i) => (
-                  <li key={`${r.moduleId}-${r.lessonId ?? "m"}-${i}`} className="rounded-md border border-line p-3">
+                  <li key={`${r.moduleId}-${r.lessonId ?? "m"}-${i}`} className="py-3 first:pt-0">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-body font-medium text-fg">{r.title}</p>
+                      <p className="text-body font-medium text-ink">{r.title}</p>
                       <Badge tone={PRIORITY_TONE[r.priority]}>{r.priority}</Badge>
                     </div>
-                    <p className="mt-1 text-small text-fg-muted">{r.reason}</p>
+                    <p className="mt-1 text-small text-ink-2">{r.reason}</p>
                     <Link
                       href={r.lessonId ? lessonHref(r.lessonId) : `/learn/${r.moduleId}`}
-                      className="mt-2 inline-block text-small text-accent hover:underline"
+                      className="mt-2 inline-block text-small text-accent-ink hover:underline"
                     >
                       {r.action || `Open ${moduleById(r.moduleId)?.title ?? r.moduleId}`}
                     </Link>
@@ -100,7 +98,7 @@ export function RecommendationsCard() {
                 ))}
               </ul>
             )}
-            <p className="text-caption text-fg-faint">
+            <p className="text-meta text-ink-3">
               Based on {state.data.basedOn.lessonsCompleted} lessons completed, quiz average{" "}
               {state.data.basedOn.quizAverage === null
                 ? "—"

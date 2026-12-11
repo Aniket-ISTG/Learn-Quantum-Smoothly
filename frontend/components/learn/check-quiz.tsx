@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckQuestion } from "@/content/types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Markdown } from "@/components/ui/markdown";
 
 export function CheckQuiz({ questions, onAllCorrect }: { questions: CheckQuestion[]; onAllCorrect(): void }) {
@@ -42,15 +41,17 @@ export function CheckQuiz({ questions, onAllCorrect }: { questions: CheckQuestio
         const ok = picked[q.id] === q.answer;
         return (
           <fieldset key={q.id} className="space-y-2">
-            <legend className="text-body text-fg mb-2">
-              <span className="text-fg-muted mr-2">{qi + 1}.</span>
-              <Markdown className="inline">{q.prompt}</Markdown>
+            <legend className="mb-2 text-lesson text-ink">
+              <span className="mr-2 font-mono tabular-nums text-ink-3">{qi + 1}.</span>
+              <Markdown inline size="lesson">
+                {q.prompt}
+              </Markdown>
             </legend>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {q.choices.map((c) => (
                 <label
                   key={c.id}
-                  className="flex cursor-pointer items-start gap-2 rounded-md border border-line bg-bg-raised px-3 py-2 text-small has-[:checked]:border-accent"
+                  className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md border border-line bg-card px-3 py-1.5 text-body text-ink transition-colors duration-150 ease-out hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
                 >
                   <input
                     type="radio"
@@ -59,15 +60,17 @@ export function CheckQuiz({ questions, onAllCorrect }: { questions: CheckQuestio
                     checked={picked[q.id] === c.id}
                     disabled={checked}
                     onChange={() => setPicked((p) => ({ ...p, [q.id]: c.id }))}
-                    className="mt-1 accent-[var(--color-accent)]"
+                    className="shrink-0 accent-[var(--color-accent)]"
                   />
-                  <Markdown>{c.text}</Markdown>
+                  <Markdown className="min-w-0 flex-1">{c.text}</Markdown>
                 </label>
               ))}
             </div>
             {checked ? (
               <div className="space-y-1" role="status">
-                <Badge tone={ok ? "success" : "danger"}>{ok ? "Correct" : "Incorrect"}</Badge>
+                <p className={ok ? "text-small font-medium text-positive" : "text-small font-medium text-negative"}>
+                  {ok ? "Correct" : "Incorrect"}
+                </p>
                 <Markdown>{q.explanation}</Markdown>
               </div>
             ) : null}

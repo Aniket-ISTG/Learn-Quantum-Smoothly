@@ -33,7 +33,7 @@ export function CreateClassDialog({
     e.preventDefault();
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
-      setError("Class name must be 1 to 80 characters.");
+      setError("Class name must be 1 to 80 characters");
       return;
     }
     setBusy(true);
@@ -56,7 +56,7 @@ export function CreateClassDialog({
       open={open}
       onClose={close}
       title="New class"
-      description="Learners join with the code generated for this class."
+      description="Learners join with the code generated for this class"
       size="sm"
       footer={
         <>

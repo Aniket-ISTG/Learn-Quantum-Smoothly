@@ -1,6 +1,6 @@
 import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { request, setTokenProvider, ApiError } from "../client.ts";
+import { request, setTokenProvider, ApiError, resetDataCheck } from "../client.ts";
 import { api, parseSseLines } from "../index.ts";
 
 const realFetch = globalThis.fetch;
@@ -25,13 +25,30 @@ function stub(status, body) {
 }
 
 test("bearer header only on auth routes", async () => {
+  const data = () => calls.filter((c) => !c.url.endsWith("/health"));
   stub(200, { quizzes: [] });
   await api.quizzes.list();
-  assert.equal(calls[0].init.headers.Authorization, undefined);
+  assert.equal(data()[0].init.headers.Authorization, undefined);
   calls.length = 0;
   stub(200, { user: {} });
   await api.me();
-  assert.equal(calls[0].init.headers.Authorization, "Bearer tok123");
+  assert.equal(data()[0].init.headers.Authorization, "Bearer tok123");
+});
+
+test("data routes are skipped when /health says data is not configured", async () => {
+  resetDataCheck();
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    const body = String(url).endsWith("/health") ? { status: "ok", dataConfigured: false } : { lessons: [] };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  await assert.rejects(api.progress.list(), (e) => e instanceof ApiError && e.code === "DATA_NOT_CONFIGURED" && e.status === 503);
+  await assert.rejects(api.me(), (e) => e.code === "DATA_NOT_CONFIGURED");
+  assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ["/health"]);
+  stub(200, { quizzes: [] });
+  await api.quizzes.list();
+  assert.ok(calls.some((c) => c.url.endsWith("/api/quizzes")), "non-data routes still go out");
+  resetDataCheck();
 });
 
 test("401 without token makes no fetch", async () => {

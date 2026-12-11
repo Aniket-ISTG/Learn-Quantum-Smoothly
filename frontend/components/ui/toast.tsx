@@ -17,8 +17,8 @@ interface ToastItem extends ToastInput {
 const DURATION_MS = 5000;
 const TONES: Record<Tone, string> = {
   info: "border-line-strong",
-  success: "border-success/45",
-  error: "border-danger/45",
+  success: "border-positive/45",
+  error: "border-negative/45",
 };
 const NOOP: { toast(t: ToastInput): void } = { toast() {} };
 
@@ -72,21 +72,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={i.id}
             className={cn(
-              "enter pointer-events-auto flex items-start gap-3 rounded-md border bg-bg-raised px-3 py-2.5 shadow-[0_24px_64px_-12px_rgb(0_0_0/0.6)]",
+              "enter pointer-events-auto flex items-start gap-3 rounded-xl border bg-card px-4 py-3 shadow-float",
               TONES[i.tone ?? "info"],
             )}
           >
             <div className="min-w-0 flex-1">
-              <p className="text-small font-medium text-fg">{i.title}</p>
+              <p className="text-small font-medium text-ink">{i.title}</p>
               {i.description && (
-                <p className="mt-0.5 text-caption text-fg-muted">{i.description}</p>
+                <p className="mt-1 text-meta text-ink-2">{i.description}</p>
               )}
             </div>
             <button
               type="button"
               aria-label="Dismiss notification"
               onClick={() => dismiss(i.id)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-fg-muted hover:text-fg"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-150 hover:text-ink"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />

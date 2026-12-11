@@ -4,7 +4,7 @@ import { DashboardView } from "@/components/dashboard/dashboard-view";
 export default function DashboardPage() {
   return (
     <ReadingPage>
-      <PageHeader title="Your progress" />
+      <PageHeader title="Dashboard" />
       <DashboardView />
     </ReadingPage>
   );

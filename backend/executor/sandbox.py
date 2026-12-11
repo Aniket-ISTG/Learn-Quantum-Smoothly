@@ -36,6 +36,7 @@ _set(resource.RLIMIT_CPU, lim["cpu"], lim["cpu"] + 1)
 _set(resource.RLIMIT_AS, lim["mem"] * 1024 * 1024)
 _set(resource.RLIMIT_FSIZE, 1024 * 1024)
 _set(resource.RLIMIT_NOFILE, 64)
+_set(resource.RLIMIT_NPROC, lim.get("nproc", 256))
 _set(resource.RLIMIT_CORE, 0)
 os.environ.pop("PWD", None)  # bwrap sets it; env must be the fixed list
 os.execv(sys.executable, [sys.executable, "-I", entry])
@@ -57,6 +58,7 @@ def _default_limits():
         "wall": _env_int("EXEC_WALL_SECONDS", 20),
         "mem": _env_int("EXEC_MEM_MB", 2048),
         "output_bytes": _env_int("EXEC_OUTPUT_BYTES", 65536),
+        "nproc": _env_int("EXEC_NPROC", 256),
     }
 
 
@@ -89,44 +91,61 @@ def _read_capped(path, cap):
 
 
 _BWRAP = None  # cached probe: path to a working bwrap, "" when unusable
+_NET = False  # True when bwrap can also unshare the network namespace
+
+
+def _probe(exe, extra):
+    try:
+        return subprocess.run(
+            [exe, "--unshare-pid"] + extra + ["--ro-bind", "/", "/", "true"],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _bwrap_path():
-    """Path of a bwrap that can create a PID namespace here, else None."""
-    global _BWRAP
+    """Path of a bwrap that can create a PID namespace here, else None.
+
+    Probed once. Raises RuntimeError (also on later calls) when
+    EXEC_REQUIRE_ISOLATION=1 and bwrap is unusable.
+    """
+    global _BWRAP, _NET
     if _BWRAP is None:
         _BWRAP = ""
         exe = shutil.which("bwrap")
-        if exe:
-            try:
-                ok = subprocess.run(
-                    [exe, "--unshare-pid", "--ro-bind", "/", "/", "true"],
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
-                ).returncode == 0
-            except (OSError, subprocess.SubprocessError):
-                ok = False
-            if ok:
-                _BWRAP = exe
-        if not _BWRAP:
+        if exe and _probe(exe, []):
+            _BWRAP = exe
+            _NET = _probe(exe, ["--unshare-net"])
+            if not _NET:
+                log.warning(
+                    "bwrap cannot unshare the network namespace here: learner "
+                    "code keeps network access (PID/tmp isolation is active)"
+                )
+        else:
             log.warning(
-                "bwrap unavailable: learner code is NOT isolated in a PID "
-                "namespace; setsid descendants can outlive the run"
+                "bwrap unavailable: learner code is NOT isolated; a process "
+                "that calls setsid() can outlive its run and, sharing uid and "
+                "/tmp with other runs, read their code and overwrite their "
+                "results. Install bubblewrap and allow user namespaces."
             )
-        if not _BWRAP and os.environ.get("EXEC_REQUIRE_ISOLATION") == "1":
-            _BWRAP = None
-            raise RuntimeError("EXEC_REQUIRE_ISOLATION=1 but bwrap is unusable")
+    if not _BWRAP and os.environ.get("EXEC_REQUIRE_ISOLATION") == "1":
+        raise RuntimeError("EXEC_REQUIRE_ISOLATION=1 but bwrap is unusable")
     return _BWRAP or None
 
 
 def _isolate(bwrap, workdir, rw_paths):
-    """bwrap prefix: own PID namespace (teardown kills every descendant) and a
-    private /tmp holding only this run's directory (and any rw_paths)."""
+    """bwrap prefix: own PID namespace (teardown kills every descendant), no
+    network where allowed, and a private /tmp holding only this run's
+    directory (and any rw_paths)."""
     cmd = [
         bwrap, "--unshare-pid", "--unshare-ipc", "--unshare-uts",
         "--die-with-parent", "--new-session",
         "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
         "--tmpfs", "/tmp",
     ]
+    if _NET:
+        cmd.append("--unshare-net")
     for path in [workdir] + list(rw_paths or []):
         cmd += ["--bind", path, path]
     return cmd + ["--"]
@@ -160,7 +179,7 @@ def run_python(code, files=None, limits=None, entry="main.py", rw_paths=None):
         out_path = os.path.join(workdir, "_stdout.txt")
         err_path = os.path.join(workdir, "_stderr.txt")
         limit_json = json.dumps(
-            {"cpu": int(lim["cpu"]), "mem": int(lim["mem"])}
+            {"cpu": int(lim["cpu"]), "mem": int(lim["mem"]), "nproc": int(lim["nproc"])}
         )
         bwrap = _bwrap_path()
         prefix = _isolate(bwrap, workdir, rw_paths) if bwrap else []

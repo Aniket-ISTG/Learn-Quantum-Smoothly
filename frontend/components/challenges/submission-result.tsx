@@ -27,19 +27,19 @@ export const REASON_MESSAGE: Record<Reason, string> = {
 export function SubmissionResult({ result, challengeTitle }: { result: Result; challengeTitle: string }) {
   const passedCount = result.cases.filter((c) => c.passed).length;
   return (
-    <section aria-label="Submission result" className="flex flex-col gap-3 rounded-md border border-line bg-bg-raised p-4">
+    <section aria-label="Submission result" className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2" role="status">
-          <Icon name={result.passed ? "check" : "alert"} className={result.passed ? "text-success" : "text-danger"} />
-          <h3 className="text-h4 font-semibold text-fg">{result.passed ? "Passed" : "Not yet"}</h3>
-          <Badge tone={result.passed ? "success" : "danger"}>
+          <Icon name={result.passed ? "check" : "alert"} className={result.passed ? "text-positive" : "text-negative"} />
+          <h3 className="text-sub font-medium text-ink">{result.passed ? "Passed" : "Failed"}</h3>
+          <Badge>
             {passedCount}/{result.cases.length} cases · score {Math.round(result.score * 100)}%
           </Badge>
         </div>
         {!result.passed && (
           <Button
             size="sm"
-            icon="sparkles"
+            icon="message"
             onClick={() =>
               openTutor({
                 mode: "explain",
@@ -55,20 +55,20 @@ export function SubmissionResult({ result, challengeTitle }: { result: Result; c
       <table className="w-full border-collapse text-small">
         <caption className="sr-only">Per-case results</caption>
         <thead>
-          <tr className="text-left text-label text-fg-muted">
-            <th scope="col" className="py-1 pr-2 font-medium">Case</th>
-            <th scope="col" className="py-1 pr-2 font-medium">Result</th>
-            <th scope="col" className="py-1 font-medium">Reason</th>
+          <tr className="text-left text-small text-ink-2">
+            <th scope="col" className="py-1 pr-2 font-normal">Case</th>
+            <th scope="col" className="py-1 pr-2 font-normal">Result</th>
+            <th scope="col" className="py-1 font-normal">Reason</th>
           </tr>
         </thead>
         <tbody>
           {result.cases.map((c, i) => (
             <tr key={c.id} className="border-t border-line align-top">
-              <td className="py-1.5 pr-2 text-fg">{c.visible ? `Visible ${c.id}` : `Hidden ${i + 1}`}</td>
-              <td className="py-1.5 pr-2">
-                <Badge tone={c.passed ? "success" : "danger"}>{c.passed ? "pass" : "fail"}</Badge>
+              <td className="py-2 pr-2 text-ink">{c.visible ? `Visible ${c.id}` : `Hidden ${i + 1}`}</td>
+              <td className="py-2 pr-2">
+                <span className={c.passed ? "text-positive" : "text-negative"}>{c.passed ? "Passed" : "Failed"}</span>
               </td>
-              <td className="py-1.5 text-fg-muted">{c.passed ? "" : (REASON_MESSAGE[c.reason] ?? c.message)}</td>
+              <td className="py-2 text-ink-2">{c.passed ? "" : (REASON_MESSAGE[c.reason] ?? c.message)}</td>
             </tr>
           ))}
         </tbody>
@@ -81,12 +81,12 @@ export function SubmissionResult({ result, challengeTitle }: { result: Result; c
             {result.run.truncated && <Badge tone="warning">output truncated</Badge>}
           </div>
           {result.run.stdout && (
-            <pre aria-label="Standard output" className="max-h-40 overflow-auto rounded-md border border-line bg-bg-sunken p-3 font-mono text-small text-fg">
+            <pre aria-label="Standard output" className="max-h-40 overflow-auto rounded-md border border-line bg-sunken p-3 font-mono text-small text-ink">
               {result.run.stdout}
             </pre>
           )}
           {result.run.stderr && (
-            <pre aria-label="Standard error" className="max-h-40 overflow-auto rounded-md border border-danger/45 bg-danger/10 p-3 font-mono text-small text-danger">
+            <pre aria-label="Standard error" className="max-h-40 overflow-auto rounded-md border border-negative/45 bg-card p-3 font-mono text-small text-negative">
               {result.run.stderr}
             </pre>
           )}

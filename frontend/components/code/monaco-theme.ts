@@ -1,30 +1,30 @@
 import type { Monaco } from "@monaco-editor/react";
 
-export const LQS_THEME = "lqs-dark";
+export const LQS_THEME = "qmentor-light";
 
 // Literal hex copied from .ccgu/design.md (Monaco cannot read CSS tokens).
 export function defineLqsTheme(monaco: Monaco): void {
   monaco.editor.defineTheme(LQS_THEME, {
-    base: "vs-dark",
+    base: "vs",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "5d6476" },
-      { token: "keyword", foreground: "a78bfa" },
-      { token: "string", foreground: "34d399" },
-      { token: "number", foreground: "fbbf24" },
-      { token: "type", foreground: "22d3ee" },
-      { token: "type.identifier", foreground: "22d3ee" },
-      { token: "identifier.function", foreground: "22d3ee" },
+      { token: "comment", foreground: "78716c" },
+      { token: "keyword", foreground: "1e40af" },
+      { token: "string", foreground: "15803d" },
+      { token: "number", foreground: "b45309" },
+      { token: "type", foreground: "1c1917" },
+      { token: "type.identifier", foreground: "1c1917" },
+      { token: "identifier.function", foreground: "1c1917" },
     ],
     colors: {
-      "editor.background": "#050609",
-      "editor.foreground": "#e6e8ee",
-      "editor.lineHighlightBackground": "#0c0e14",
-      "editor.selectionBackground": "#22d3ee33",
-      "editorCursor.foreground": "#22d3ee",
-      "editorLineNumber.foreground": "#5d6476",
-      "editorLineNumber.activeForeground": "#e6e8ee",
-      "editorGutter.background": "#050609",
+      "editor.background": "#fbfbf9",
+      "editor.foreground": "#1c1917",
+      "editor.lineHighlightBackground": "#f1f0ed",
+      "editor.selectionBackground": "#1d4ed826",
+      "editorCursor.foreground": "#1d4ed8",
+      "editorLineNumber.foreground": "#a8a29e",
+      "editorLineNumber.activeForeground": "#1c1917",
+      "editorGutter.background": "#fbfbf9",
     },
   });
 }

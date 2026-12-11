@@ -9,7 +9,6 @@ import type { ChallengeSummary } from "@/lib/api/types";
 import { MODULES, moduleById } from "@/content/curriculum";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
@@ -23,8 +22,6 @@ const DIFFICULTY_TABS: { id: Difficulty; label: string }[] = [
   { id: "core", label: "core" },
   { id: "stretch", label: "stretch" },
 ];
-
-const TONE = { intro: "success", core: "accent", stretch: "violet" } as const;
 
 export function ChallengeList() {
   const [moduleId, setModuleId] = useState("");
@@ -63,9 +60,9 @@ export function ChallengeList() {
       <div role="status" aria-busy="true">
         <span className="sr-only">Loading challenges</span>
         {filters}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-32" />
+        <div className="flex flex-col gap-1">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
       </div>
@@ -118,30 +115,46 @@ export function ChallengeList() {
           }
         />
       ) : (
-        <ul
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        <div
           role="tabpanel"
           id={`challenge-difficulty-panel-${difficulty}`}
           aria-labelledby={`challenge-difficulty-tab-${difficulty}`}
+          className="overflow-x-auto rounded-lg border border-line bg-card"
         >
-          {shown.map((c) => (
-            <li key={c.id}>
-              <Link href={`/challenges/${encodeURIComponent(c.id)}`} className="block h-full">
-                <Card interactive className="flex h-full flex-col gap-3 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-h4 font-semibold text-fg">{c.title}</h2>
-                    <Badge tone={TONE[c.difficulty]}>{c.difficulty}</Badge>
-                  </div>
-                  <p className="text-small text-fg-muted">{moduleById(c.moduleId)?.title ?? c.moduleId}</p>
-                  <div className="mt-auto flex items-center gap-2">
-                    <Badge>{c.qubits} qubit{c.qubits === 1 ? "" : "s"}</Badge>
+          <table className="w-full border-collapse text-small">
+            <caption className="sr-only">Challenges</caption>
+            <thead>
+              <tr className="border-b border-line text-left text-small text-ink-2">
+                <th scope="col" className="h-9 px-4 font-normal">Challenge</th>
+                <th scope="col" className="h-9 px-4 font-normal">Difficulty</th>
+                <th scope="col" className="h-9 px-4 text-right font-normal">Qubits</th>
+                <th scope="col" className="h-9 px-4 font-normal">Check</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((c) => (
+                <tr key={c.id} className="border-t border-line first:border-t-0 transition-colors duration-150 hover:bg-raised">
+                  <td className="h-12 px-4">
+                    <Link
+                      href={`/challenges/${encodeURIComponent(c.id)}`}
+                      className="block rounded-sm text-body font-medium text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      {c.title}
+                    </Link>
+                    <span className="block text-small text-ink-2">{moduleById(c.moduleId)?.title ?? c.moduleId}</span>
+                  </td>
+                  <td className="px-4">
+                    <Badge>{c.difficulty}</Badge>
+                  </td>
+                  <td className="px-4 text-right font-mono text-meta tabular-nums text-ink-2">{c.qubits}</td>
+                  <td className="px-4">
                     <Badge>{c.checkType}</Badge>
-                  </div>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

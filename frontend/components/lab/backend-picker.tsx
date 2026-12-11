@@ -47,7 +47,7 @@ export function BackendPicker(props: BackendPickerProps) {
           ))}
         </Select>
       ) : (
-        <fieldset className="flex flex-col gap-1.5">
+        <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">Backends</legend>
           {items.map((b) => {
             const checked = selected.includes(b.id);
@@ -56,12 +56,12 @@ export function BackendPicker(props: BackendPickerProps) {
               <label
                 key={b.id}
                 htmlFor={id}
-                className={cn("flex items-start gap-2 text-small", b.available ? "text-fg" : "text-fg-faint")}
+                className={cn("flex items-start gap-2 text-small", b.available ? "text-ink" : "text-ink-3")}
               >
                 <input
                   id={id}
                   type="checkbox"
-                  className="mt-0.5"
+                  className="mt-1 accent-accent"
                   checked={checked}
                   disabled={!b.available}
                   onChange={() =>
@@ -70,7 +70,7 @@ export function BackendPicker(props: BackendPickerProps) {
                 />
                 <span>
                   {b.label}
-                  {!b.available && b.reason && <span className="block text-caption">{b.reason}</span>}
+                  {!b.available && b.reason && <span className="block text-meta text-ink-3">{b.reason}</span>}
                 </span>
               </label>
             );

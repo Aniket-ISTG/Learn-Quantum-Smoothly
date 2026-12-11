@@ -33,24 +33,24 @@ const PRIORITY_TONE: Record<"low" | "medium" | "high", Tone> = {
 };
 
 function Item({ children }: { children: React.ReactNode }) {
-  return <li className="rounded-md border border-line bg-bg p-3 text-small text-fg">{children}</li>;
+  return <li className="rounded-lg border border-line p-3 text-small text-ink">{children}</li>;
 }
 
 function IssueList({ title, issues }: { title: string; issues: AiIssue[] }) {
   if (issues.length === 0) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-label">{title}</h3>
+      <h3 className="text-small font-medium text-ink-2">{title}</h3>
       <ul className="flex flex-col gap-2">
         {issues.map((issue, i) => (
           <Item key={`${issue.type}-${i}`}>
             <div className="mb-1 flex items-center gap-2">
               <Badge tone={SEVERITY_TONE[issue.severity]}>{issue.severity}</Badge>
-              <span className="text-caption text-fg-faint">{issue.type}</span>
+              <span className="text-meta text-ink-3">{issue.type}</span>
             </div>
             <p>{issue.message}</p>
-            {issue.explanation && <p className="mt-1 text-fg-muted">{issue.explanation}</p>}
-            {issue.suggestion && <p className="mt-1 text-fg-muted">Try: {issue.suggestion}</p>}
+            {issue.explanation && <p className="mt-1 text-ink-2">{issue.explanation}</p>}
+            {issue.suggestion && <p className="mt-1 text-ink-2">Try: {issue.suggestion}</p>}
           </Item>
         ))}
       </ul>
@@ -65,9 +65,9 @@ function AnalyzeCard({ data }: { data: AnalyzeResponse }) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Badge tone={tone}>{data.status}</Badge>
-        <p className="text-small text-fg">{data.summary}</p>
+        <p className="text-small text-ink">{data.summary}</p>
       </div>
-      {none && <p className="text-small text-fg-muted">No issues found.</p>}
+      {none && <p className="text-small text-ink-2">No issues found</p>}
       <IssueList title="Checks" issues={data.deterministicIssues} />
       <IssueList title="Review" issues={data.issues} />
     </div>
@@ -77,18 +77,18 @@ function AnalyzeCard({ data }: { data: AnalyzeResponse }) {
 function OptimizeCard({ data }: { data: OptimizeResponse }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-fg">{data.summary}</p>
+      <p className="text-small text-ink">{data.summary}</p>
       {data.suggestions.length === 0 ? (
-        <p className="text-small text-fg-muted">No optimizations suggested.</p>
+        <p className="text-small text-ink-2">No optimizations suggested</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {data.suggestions.map((s, i) => (
             <Item key={i}>
               <p>{s.description}</p>
-              <p className="mt-1 text-fg-muted">{s.reason}</p>
+              <p className="mt-1 text-ink-2">{s.reason}</p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {s.affectedGates.map((g) => (
-                  <span key={g} className="rounded-sm border border-line px-1.5 font-mono text-caption">
+                  <span key={g} className="rounded-sm border border-line px-1.5 font-mono text-meta">
                     {g}
                   </span>
                 ))}
@@ -105,14 +105,14 @@ function OptimizeCard({ data }: { data: OptimizeResponse }) {
 function DebugCard({ data, framework }: { data: DebugResponse; framework?: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-fg">{data.summary}</p>
+      <p className="text-small text-ink">{data.summary}</p>
       <section aria-label="Likely cause" className="flex flex-col gap-1">
-        <h3 className="text-label">Likely cause{data.line != null ? ` · line ${data.line}` : ""}</h3>
-        <p className="text-small text-fg-muted">{data.likelyCause}</p>
+        <h3 className="text-small font-medium text-ink-2">Likely cause{data.line != null ? ` · line ${data.line}` : ""}</h3>
+        <p className="text-small text-ink-2">{data.likelyCause}</p>
       </section>
       {data.fixes.length > 0 && (
         <section aria-label="Fixes" className="flex flex-col gap-2">
-          <h3 className="text-label">Fixes</h3>
+          <h3 className="text-small font-medium text-ink-2">Fixes</h3>
           <ul className="flex flex-col gap-2">
             {data.fixes.map((f, i) => (
               <Item key={i}>
@@ -130,13 +130,13 @@ function DebugCard({ data, framework }: { data: DebugResponse; framework?: strin
       {data.concepts.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {data.concepts.map((c) => (
-            <Badge key={c} tone="violet">
+            <Badge key={c} tone="neutral">
               {c}
             </Badge>
           ))}
         </div>
       )}
-      {data.source === "rules" && <p className="text-caption text-fg-faint">Rule-based answer (AI unavailable).</p>}
+      {data.source === "rules" && <p className="text-meta text-ink-3">Rule-based answer (AI unavailable)</p>}
     </div>
   );
 }
@@ -144,8 +144,8 @@ function DebugCard({ data, framework }: { data: DebugResponse; framework?: strin
 function RecommendCard({ data }: { data: Recommendations }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-fg">{data.summary}</p>
-      <p className="font-mono text-caption tabular-nums text-fg-faint">
+      <p className="text-small text-ink">{data.summary}</p>
+      <p className="font-mono text-meta tabular-nums text-ink-3">
         {data.basedOn.lessonsCompleted} lessons done
         {data.basedOn.quizAverage != null ? ` · quiz avg ${Math.round(data.basedOn.quizAverage * 100)}%` : ""}
         {` · ${data.basedOn.challengesPassed} challenges passed`}
@@ -157,18 +157,18 @@ function RecommendCard({ data }: { data: Recommendations }) {
             <Item key={i}>
               <div className="mb-1 flex items-center gap-2">
                 <Badge tone={PRIORITY_TONE[r.priority]}>{r.priority}</Badge>
-                <span className="text-caption text-fg-faint">{moduleById(r.moduleId)?.title ?? r.moduleId}</span>
+                <span className="text-meta text-ink-3">{moduleById(r.moduleId)?.title ?? r.moduleId}</span>
               </div>
               <p className="font-medium">{r.title}</p>
-              <p className="mt-1 text-fg-muted">{r.reason}</p>
-              <Link href={href} className="mt-2 inline-block text-accent underline underline-offset-2">
+              <p className="mt-1 text-ink-2">{r.reason}</p>
+              <Link href={href} className="mt-2 inline-block text-accent-ink underline underline-offset-2">
                 {r.action}
               </Link>
             </Item>
           );
         })}
       </ul>
-      {data.source === "rules" && <p className="text-caption text-fg-faint">Rule-based answer (AI unavailable).</p>}
+      {data.source === "rules" && <p className="text-meta text-ink-3">Rule-based answer (AI unavailable)</p>}
     </div>
   );
 }

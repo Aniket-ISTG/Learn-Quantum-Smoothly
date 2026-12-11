@@ -139,25 +139,25 @@ export function LabWorkspace() {
   const lesson = from ? outlineById(from) : undefined;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-bg" onKeyDown={b.onKeyDown}>
-      <div className="flex shrink-0 flex-wrap items-start gap-2 border-b border-line px-3 py-2">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-page" onKeyDown={b.onKeyDown}>
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-card px-3 py-2">
         <div className="min-w-0 flex-1">
           <BuilderToolbar {...b.toolbarProps} />
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2">
           {from && (
             <Link
               href={lesson ? lessonHref(from) : "/learn"}
-              className="inline-flex h-8 items-center gap-1 rounded-sm border border-line px-2 text-small text-fg-muted hover:text-fg"
+              className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-raised px-3 text-small font-medium text-ink transition-colors duration-150 hover:border-line-strong"
             >
-              <Icon name="chevron-left" size={14} />
+              <Icon name="chevron-left" />
               Back to lesson
             </Link>
           )}
           <Button size="sm" icon="upload" onClick={() => setQasmOpen(true)}>
             Import QASM
           </Button>
-          <Button size="sm" icon="sparkles" disabled={b.isEmpty} onClick={() => openTutor({ mode: "explain" })}>
+          <Button size="sm" icon="message" disabled={b.isEmpty} onClick={() => openTutor({ mode: "explain" })}>
             Explain
           </Button>
           <Button size="sm" icon="bolt" disabled={b.isEmpty} onClick={() => openTutor({ mode: "optimize" })}>
@@ -171,25 +171,41 @@ export function LabWorkspace() {
       </div>
 
       <div className="min-h-0 flex-1">
-        <ResizableGroup id="lab-main" orientation="horizontal">
-          <ResizablePanel id="lab-left" defaultSize={18} minSize={12} collapsible panelRef={leftRef} className="min-h-0">
-            <div className="flex h-full min-h-0 flex-col gap-4 overflow-auto p-3">
+        <ResizableGroup id="lab-v3" orientation="horizontal">
+          <ResizablePanel
+            id="lab-left"
+            unit="px"
+            defaultSize={232}
+            minSize={200}
+            maxSize={320}
+            collapsible
+            panelRef={leftRef}
+            className="min-h-0 bg-card"
+          >
+            <div className="flex h-full min-h-0 flex-col gap-6 overflow-auto p-4">
               <GatePalette {...b.paletteProps} />
               <ParameterEditor {...b.paramProps} />
             </div>
           </ResizablePanel>
           <ResizeHandle label="Resize gate palette" />
-          <ResizablePanel id="lab-centre" defaultSize={56} minSize={30} className="min-h-0 min-w-0">
-            <ResizableGroup id="lab-center" orientation="vertical">
+          <ResizablePanel id="lab-centre" defaultSize={50} minSize={30} className="min-h-0 min-w-0">
+            <ResizableGroup id="lab-v3-center" orientation="vertical">
               <ResizablePanel id="lab-canvas" defaultSize={65} minSize={25} className="min-h-0">
-                <div className="bg-grid h-full min-h-0 overflow-auto p-4">
+                <div className="bg-graph h-full min-h-0 overflow-auto p-6">
                   <CircuitGrid {...b.gridProps} />
                 </div>
               </ResizablePanel>
               <ResizeHandle label="Resize code and run panel" />
-              <ResizablePanel id="lab-bottom" defaultSize={35} minSize={15} collapsible panelRef={bottomRef} className="min-h-0">
+              <ResizablePanel
+                id="lab-bottom"
+                defaultSize={35}
+                minSize={15}
+                collapsible
+                panelRef={bottomRef}
+                className="min-h-0 bg-card"
+              >
                 <div className="flex h-full min-h-0 flex-col">
-                  <div className="shrink-0 border-b border-line px-3">
+                  <div className="shrink-0 px-3">
                     <Tabs
                       tabs={BOTTOM_TABS}
                       value={bottomTab}
@@ -203,7 +219,7 @@ export function LabWorkspace() {
                     id="lab-bottom-panel-code"
                     aria-labelledby="lab-bottom-tab-code"
                     hidden={bottomTab !== "code"}
-                    className="min-h-0 flex-1 overflow-auto p-3"
+                    className="min-h-0 flex-1 overflow-auto p-4"
                   >
                     <ExportPanel circuit={b.quirk} qubits={b.circuit.qubits} isEmpty={b.isEmpty} onImport={b.load} />
                   </div>
@@ -212,7 +228,7 @@ export function LabWorkspace() {
                     id="lab-bottom-panel-run"
                     aria-labelledby="lab-bottom-tab-run"
                     hidden={bottomTab !== "run"}
-                    className="min-h-0 flex-1 overflow-auto p-3"
+                    className="min-h-0 flex-1 overflow-auto"
                   >
                     <RunPanel circuit={b.quirk} qubits={b.circuit.qubits} isEmpty={b.isEmpty} />
                   </div>
@@ -221,7 +237,15 @@ export function LabWorkspace() {
             </ResizableGroup>
           </ResizablePanel>
           <ResizeHandle label="Resize results panel" />
-          <ResizablePanel id="lab-right" defaultSize={26} minSize={18} collapsible panelRef={rightRef} className="min-h-0">
+          <ResizablePanel
+            id="lab-right"
+            unit="px"
+            defaultSize={400}
+            minSize={360}
+            collapsible
+            panelRef={rightRef}
+            className="min-h-0 bg-page"
+          >
             <div className="h-full min-h-0 overflow-auto p-3">
               <ResultsPanel {...b.resultsProps} />
             </div>

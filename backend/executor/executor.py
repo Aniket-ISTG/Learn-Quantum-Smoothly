@@ -23,7 +23,7 @@ import harness
 from backends import _load, local_backends, run_qasm
 from contract import LIMITS, ExecError
 from qbraid_adapter import QbraidAdapter
-from sandbox import run_python
+from sandbox import _bwrap_path, run_python
 from schemas import (
     BackendsResponse,
     RunCodeRequest,
@@ -52,6 +52,7 @@ def _disable_core_and_proc_reads():
 
 
 _disable_core_and_proc_reads()
+_bwrap_path()  # probe isolation once at startup: logs the fallback WARNING or raises
 
 
 def _env_int(name, default):

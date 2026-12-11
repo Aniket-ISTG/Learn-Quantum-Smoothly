@@ -63,29 +63,29 @@ export function ClassList({ version, onNew }: { version: number; onNew(): void }
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border border-line">
-      <table className="w-full text-left text-small">
-        <thead className="bg-bg-sunken text-label text-fg-faint">
+    <div className="overflow-x-auto rounded-lg border border-line bg-card">
+      <table className="w-full text-left text-body">
+        <thead className="bg-raised text-small text-ink-2">
           <tr>
-            <th scope="col" className="px-4 py-2 font-medium">Name</th>
-            <th scope="col" className="px-4 py-2 font-medium">Members</th>
-            <th scope="col" className="px-4 py-2 font-medium">Join code</th>
-            <th scope="col" className="px-4 py-2 font-medium">Created</th>
+            <th scope="col" className="px-4 py-2 font-normal">Name</th>
+            <th scope="col" className="px-4 py-2 font-normal">Members</th>
+            <th scope="col" className="px-4 py-2 font-normal">Join code</th>
+            <th scope="col" className="px-4 py-2 font-normal">Created</th>
           </tr>
         </thead>
         <tbody>
           {res.data.map((c) => (
-            <tr key={c.id} className="border-t border-line">
+            <tr key={c.id} className="h-9 border-t border-line hover:bg-raised">
               <td className="px-4 py-2">
-                <Link href={`/instructor/${encodeURIComponent(c.id)}`} className="font-medium text-accent hover:underline">
+                <Link href={`/instructor/${encodeURIComponent(c.id)}`} className="font-medium text-accent-ink hover:underline">
                   {c.name}
                 </Link>
               </td>
-              <td className="px-4 py-2 font-mono tabular-nums text-fg-muted">{c.memberCount}</td>
+              <td className="px-4 py-2 font-mono tabular-nums text-meta text-ink-2">{c.memberCount}</td>
               <td className="px-4 py-2">
                 {c.joinCode ? (
                   <span className="inline-flex items-center gap-1">
-                    <code className="font-mono tabular-nums text-fg">{c.joinCode}</code>
+                    <code className="font-mono tabular-nums text-body text-ink">{c.joinCode}</code>
                     <IconButton
                       icon="copy"
                       label={`Copy join code for ${c.name}`}
@@ -94,10 +94,10 @@ export function ClassList({ version, onNew }: { version: number; onNew(): void }
                     />
                   </span>
                 ) : (
-                  <span className="text-fg-faint">-</span>
+                  <span className="text-ink-3">-</span>
                 )}
               </td>
-              <td className="px-4 py-2 text-fg-muted">{formatDate(c.createdAt)}</td>
+              <td className="px-4 py-2 text-small text-ink-2">{formatDate(c.createdAt)}</td>
             </tr>
           ))}
         </tbody>

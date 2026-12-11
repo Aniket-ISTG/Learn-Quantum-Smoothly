@@ -9,20 +9,20 @@ export interface HeatGridProps {
 }
 
 const CELL: Record<CellStatus, { cls: string; text: string }> = {
-  "not-started": { cls: "bg-bg-sunken border-line", text: "Not started" },
-  "in-progress": { cls: "bg-warning/40 border-warning/60", text: "In progress" },
-  mastered: { cls: "bg-success/50 border-success/70", text: "Mastered" },
+  "not-started": { cls: "bg-raised border-ink/10", text: "Not started" },
+  "in-progress": { cls: "bg-ink/30 border-ink/30", text: "In progress" },
+  mastered: { cls: "bg-ink border-ink", text: "Mastered" },
 };
 
 export function HeatGrid({ rows, cols, cell }: HeatGridProps) {
   return (
     <div className="overflow-x-auto">
-      <table className="border-separate border-spacing-1 text-caption">
+      <table className="border-separate border-spacing-1 text-meta">
         <thead>
           <tr>
             <td />
             {cols.map((c) => (
-              <th key={c.id} scope="col" className="px-1 pb-1 text-center font-mono font-normal text-fg-muted">
+              <th key={c.id} scope="col" className="px-1 pb-1 text-center font-mono font-normal text-ink-2">
                 {c.label}
               </th>
             ))}
@@ -31,7 +31,7 @@ export function HeatGrid({ rows, cols, cell }: HeatGridProps) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <th scope="row" className="whitespace-nowrap pr-2 text-left font-normal text-fg-muted">
+              <th scope="row" className="whitespace-nowrap pr-2 text-left font-normal text-ink-2">
                 {r.label}
               </th>
               {cols.map((c) => {

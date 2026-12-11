@@ -6,7 +6,7 @@ const { MODULES, MODULE_IDS } = require("../lib/types");
 const { object, text, list } = require("./helpers.js");
 const prompts = require("./prompts.js");
 
-const FALLBACK_RULES = `You are Qubit Lab's Quantum Computing Tutor.
+const FALLBACK_RULES = `You are qMentor's Quantum Computing Tutor.
 Prefer intuition and experiments before mathematics. Stay concise. Do not invent learner data.`;
 const tutorRules = prompts.tutorRules || FALLBACK_RULES;
 

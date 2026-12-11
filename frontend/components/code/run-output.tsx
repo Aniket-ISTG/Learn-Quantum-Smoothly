@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/ui/cn";
 import type { ApiError } from "@/lib/api/client";
 import type { CircuitRunResult, CodeRunResult, CompareResponse } from "@/lib/api/types";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/states";
 import { Tabs } from "@/components/ui/tabs";
 import { ProbabilityBars, type ProbabilitySeries } from "@/components/viz/probability-bars";
@@ -55,14 +55,16 @@ export function RunOutput({ status, result, error, elapsedS, debug }: RunOutputP
   const active: Tab = tabs.some((t) => t.id === tab) ? tab : "output";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Tabs tabs={tabs} value={active} onChange={(id) => setTab(id as Tab)} ariaLabel="Run output" idPrefix="run-output" />
+    <div className="flex h-full min-h-0 flex-col bg-card">
+      <div className="shrink-0 px-2">
+        <Tabs tabs={tabs} value={active} onChange={(id) => setTab(id as Tab)} ariaLabel="Run output" idPrefix="run-output" />
+      </div>
       <div
         role="tabpanel"
         id={`run-output-panel-${active}`}
         aria-labelledby={`run-output-tab-${active}`}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto p-3"
+        className="min-h-0 flex-1 overflow-auto p-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         {active === "output" && <OutputPane status={status} result={result} error={error} elapsedS={elapsedS} />}
         {active === "results" && result && hasResults && !isCode(result) && <ResultsPane result={result} />}
@@ -74,10 +76,10 @@ export function RunOutput({ status, result, error, elapsedS, debug }: RunOutputP
 
 function OutputPane({ status, result, error, elapsedS }: Omit<RunOutputProps, "debug">) {
   if (status === "idle") {
-    return <p className="text-small text-fg-faint">Run with Ctrl/Cmd+Enter</p>;
+    return <p className="text-small text-ink-2">Run with Ctrl/Cmd+Enter to see output here.</p>;
   }
   if (status === "running") {
-    return <Spinner label={`Running... ${elapsedS}s`} />;
+    return <Spinner label={`Running, ${elapsedS} s`} />;
   }
   if (status === "error" || !result) {
     return (
@@ -89,45 +91,54 @@ function OutputPane({ status, result, error, elapsedS }: Omit<RunOutputProps, "d
     );
   }
   if (isCode(result)) {
+    const failed = (result.exitCode !== null && result.exitCode !== 0) || result.timedOut;
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Badge tone={result.exitCode === 0 ? "success" : "danger"}>exit {result.exitCode ?? "none"}</Badge>
-          <Badge>{result.durationMs} ms</Badge>
-          {result.truncated && <Badge tone="warning">truncated</Badge>}
-          {result.timedOut && <Badge tone="danger">timed out</Badge>}
-        </div>
+        <p className={cn("flex flex-wrap gap-x-3 font-mono text-meta tabular-nums", failed ? "text-negative" : "text-ink-3")}>
+          <span>exit {result.exitCode ?? "none"}</span>
+          <span>{result.durationMs} ms</span>
+          {result.truncated && <span>truncated</span>}
+          {result.timedOut && <span>timed out</span>}
+        </p>
         {result.stdout.length === 0 && result.stderr.length === 0 ? (
-          <p className="text-small text-fg-faint">No output.</p>
+          <p className="text-small text-ink-2">No output.</p>
         ) : null}
         {result.stdout.length > 0 && (
-          <pre className="whitespace-pre-wrap break-words font-mono text-small tabular-nums text-fg">{result.stdout}</pre>
+          <pre className="rounded-md border border-line bg-sunken p-3 font-mono text-small whitespace-pre-wrap break-words tabular-nums text-ink">
+            {result.stdout}
+          </pre>
         )}
         {result.stderr.length > 0 && (
-          <pre className="whitespace-pre-wrap break-words font-mono text-small tabular-nums text-danger">{result.stderr}</pre>
+          <pre className="rounded-md border border-negative/45 bg-sunken p-3 font-mono text-small whitespace-pre-wrap break-words tabular-nums text-negative">
+            {result.stderr}
+          </pre>
         )}
       </div>
     );
   }
   if (isCompare(result)) {
     return (
-      <ul className="flex flex-col gap-2 text-small">
+      <ul className="flex flex-col divide-y divide-line text-small">
         {result.results.map((e) => (
-          <li key={e.backend} className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-fg">{e.backend}</span>
-            {e.ok ? <Badge tone="success">ok, {e.result.durationMs} ms</Badge> : <Badge tone="danger">{e.error.error}</Badge>}
+          <li key={e.backend} className="flex min-h-8 flex-wrap items-center gap-x-3 py-1">
+            <span className="font-mono text-ink">{e.backend}</span>
+            {e.ok ? (
+              <span className="font-mono text-meta tabular-nums text-ink-3">ok, {e.result.durationMs} ms</span>
+            ) : (
+              <span className="font-mono text-meta text-negative">{e.error.error}</span>
+            )}
           </li>
         ))}
       </ul>
     );
   }
   return (
-    <div className="flex flex-wrap gap-2">
-      <Badge tone="success">{result.backend}</Badge>
-      <Badge>{result.qubits} qubits</Badge>
-      <Badge>{result.shots} shots</Badge>
-      <Badge>{result.durationMs} ms</Badge>
-    </div>
+    <p className="flex flex-wrap gap-x-3 font-mono text-meta tabular-nums text-ink-3">
+      <span className="text-ink-2">{result.backend}</span>
+      <span>{result.qubits} qubits</span>
+      <span>{result.shots} shots</span>
+      <span>{result.durationMs} ms</span>
+    </p>
   );
 }
 
@@ -144,15 +155,15 @@ function ResultsPane({ result }: { result: CircuitRunResult | CompareResponse })
       />
       {isCompareResult(result) && (
         <div>
-          <h3 className="mb-1 text-label text-fg-muted">
+          <h3 className="mb-1 text-small font-medium text-ink-2">
             Agreement{result.agreement.maxTvd !== null ? ` (max TVD ${result.agreement.maxTvd.toFixed(4)})` : ""}
           </h3>
           {result.agreement.pairs.length === 0 ? (
-            <p className="text-small text-fg-faint">Need two successful backends to compare.</p>
+            <p className="text-small text-ink-2">Need two successful backends to compare.</p>
           ) : (
             <table className="w-full text-small">
               <thead>
-                <tr className="text-left text-fg-muted">
+                <tr className="text-left text-ink-2">
                   <th scope="col" className="py-1 font-medium">Pair</th>
                   <th scope="col" className="py-1 text-right font-medium">TVD</th>
                 </tr>
@@ -160,8 +171,8 @@ function ResultsPane({ result }: { result: CircuitRunResult | CompareResponse })
               <tbody>
                 {result.agreement.pairs.map((p) => (
                   <tr key={`${p.a}-${p.b}`} className="border-t border-line">
-                    <td className="py-1 font-mono text-fg">{p.a} vs {p.b}</td>
-                    <td className="py-1 text-right font-mono tabular-nums text-fg">{p.tvd.toFixed(4)}</td>
+                    <td className="py-1 font-mono text-ink">{p.a} vs {p.b}</td>
+                    <td className="py-1 text-right font-mono tabular-nums text-ink">{p.tvd.toFixed(4)}</td>
                   </tr>
                 ))}
               </tbody>

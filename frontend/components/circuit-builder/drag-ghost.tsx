@@ -19,7 +19,7 @@ export function DragGhost({ drag }: DragGhostProps) {
     );
   return (
     <div
-      className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2"
+      className="pointer-events-none fixed z-50 flex min-h-10 min-w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
       style={{ left: drag.x, top: drag.y }}
     >
       {tile}

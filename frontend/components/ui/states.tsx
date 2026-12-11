@@ -13,10 +13,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line px-6 py-10 text-center">
-      {icon && <div className="text-fg-faint">{icon}</div>}
-      <p className="text-body font-medium text-fg">{title}</p>
-      {description && <p className="max-w-sm text-small text-fg-muted">{description}</p>}
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong px-6 py-10 text-center">
+      {icon && <div className="text-ink-3">{icon}</div>}
+      <p className="text-body font-medium text-ink">{title}</p>
+      {description && <p className="max-w-sm text-small text-ink-2">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
@@ -36,17 +36,17 @@ export function ErrorState({
   action?: ReactNode;
 }) {
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-md border border-danger/45 bg-danger/10 px-4 py-4">
-      <p className="text-body font-medium text-danger">{title}</p>
-      <p className="text-small text-fg-muted">{message}</p>
-      {code && <p className="font-mono text-caption tabular-nums text-fg-faint">{code}</p>}
+    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-negative/45 px-4 py-4">
+      <p className="text-body font-medium text-negative">{title}</p>
+      <p className="text-small text-ink-2">{message}</p>
+      {code && <p className="font-mono text-meta tabular-nums text-ink-3">{code}</p>}
       {(onRetry || action) && (
         <div className="mt-1 flex items-center gap-2">
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex h-8 items-center rounded-sm border border-line-strong px-3 text-small text-fg hover:bg-bg-sunken"
+              className="inline-flex h-8 items-center rounded-md border border-line-strong bg-raised px-3 text-small text-ink transition-colors duration-150 hover:bg-line"
             >
               Retry
             </button>
@@ -59,7 +59,7 @@ export function ErrorState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("shimmer rounded-sm bg-bg-raised", className)} />;
+  return <div aria-hidden="true" className={cn("rounded-sm bg-raised", className)} />;
 }
 
 export function LoadingBlock({ label, lines = 3 }: { label: string; lines?: number }) {
@@ -75,7 +75,7 @@ export function LoadingBlock({ label, lines = 3 }: { label: string; lines?: numb
 
 export function Spinner({ label }: { label: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-2 text-small text-fg-muted">
+    <span role="status" className="inline-flex items-center gap-2 text-small text-ink-2">
       <svg
         width="16"
         height="16"

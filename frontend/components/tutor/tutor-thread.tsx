@@ -20,9 +20,9 @@ export const SUGGESTED_PROMPTS = [
 export const EXPLAIN_PROMPT =
   "Explain the circuit I currently have on screen step by step: what each gate does and what final state it prepares.";
 
-function loadHistory(): ChatMessage[] {
+function loadHistory(key: string): ChatMessage[] {
   try {
-    const raw = sessionStorage.getItem(HISTORY_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -37,17 +37,29 @@ function loadHistory(): ChatMessage[] {
   }
 }
 
-function saveHistory(messages: ChatMessage[]) {
+function saveHistory(key: string, messages: ChatMessage[]) {
   try {
-    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-HISTORY_MAX)));
+    sessionStorage.setItem(key, JSON.stringify(messages.slice(-HISTORY_MAX)));
   } catch {
     // storage unavailable; history is best effort
   }
 }
 
 /** Light port of the old chat normaliser: model LaTeX delimiters to remark-math. */
-function normalizeAiContent(content: string): string {
+/** In GFM table rows a "|" inside $...$ splits the cell; use \vert there instead. */
+function protectTableMath(content: string): string {
   return content
+    .split("\n")
+    .map((line) =>
+      line.trimStart().startsWith("|")
+        ? line.replace(/\$([^$\n]+)\$/g, (_m, tex: string) => `$${tex.replace(/\|/g, "\\vert ")}$`)
+        : line,
+    )
+    .join("\n");
+}
+
+function normalizeAiContent(content: string): string {
+  return protectTableMath(content)
     .replace(/```(?:math|latex)\s*([\s\S]*?)```/gi, (_m, c: string) => `\n$$\n${c.trim()}\n$$\n`)
     .replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_m, c: string) => `\n$$\n${c.trim()}\n$$\n`)
     .replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, (_m, c: string) => ` $${c.trim()}$ `);
@@ -63,7 +75,11 @@ export interface TutorChat {
   clear(): void;
 }
 
-export function useTutorChat(getContext: () => TutorContext): TutorChat {
+export function useTutorChat(
+  getContext: () => TutorContext,
+  opts: { storageKey?: string } = {},
+): TutorChat {
+  const storageKey = opts.storageKey ?? HISTORY_KEY;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,20 +94,20 @@ export function useTutorChat(getContext: () => TutorContext): TutorChat {
   });
 
   useEffect(() => {
-    const saved = loadHistory();
+    const saved = loadHistory(storageKey);
     messagesRef.current = saved;
     hydrated.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved.length) setMessages(saved);
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const commit = useCallback((next: ChatMessage[], persist: boolean) => {
     messagesRef.current = next;
     setMessages(next);
-    if (persist && hydrated.current) saveHistory(next);
-  }, []);
+    if (persist && hydrated.current) saveHistory(storageKey, next);
+  }, [storageKey]);
 
   const run = useCallback(
     async (text: string, history: ChatMessage[]) => {
@@ -163,7 +179,17 @@ export function useTutorChat(getContext: () => TutorContext): TutorChat {
   return { messages, loading, error, send, stop, retry, clear };
 }
 
-export function TutorThread({ chat, hasCircuit }: { chat: TutorChat; hasCircuit: boolean }) {
+export function TutorThread({
+  chat,
+  hasCircuit,
+  prompts: customPrompts,
+  intro = "Ask about gates, circuits or algorithms",
+}: {
+  chat: TutorChat;
+  hasCircuit: boolean;
+  prompts?: string[];
+  intro?: string;
+}) {
   const { messages, loading, error } = chat;
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -172,17 +198,18 @@ export function TutorThread({ chat, hasCircuit }: { chat: TutorChat; hasCircuit:
   }, [messages, error]);
 
   if (messages.length === 0 && !error) {
-    const prompts = hasCircuit ? ["What does my circuit do?", ...SUGGESTED_PROMPTS] : SUGGESTED_PROMPTS;
+    const base = customPrompts ?? SUGGESTED_PROMPTS;
+    const prompts = hasCircuit && !customPrompts ? ["What does my circuit do?", ...base] : base;
     return (
       <div className="flex flex-col gap-3 p-4">
-        <p className="text-small text-fg-muted">Ask about gates, circuits or algorithms. Try one of these.</p>
+        <p className="text-small text-ink-2">{intro}</p>
         <div className="flex flex-col gap-2">
           {prompts.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => chat.send(p)}
-              className="min-h-8 rounded-md border border-line px-3 py-1.5 text-left text-small text-fg hover:border-line-strong hover:bg-bg-sunken"
+              className="min-h-8 rounded-lg border border-line px-3 py-1.5 text-left text-small text-ink transition-colors duration-150 hover:border-line-strong hover:bg-raised"
             >
               {p}
             </button>
@@ -200,15 +227,15 @@ export function TutorThread({ chat, hasCircuit }: { chat: TutorChat; hasCircuit:
           <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
             <div
               className={cn(
-                "max-w-[92%] break-words rounded-md px-3 py-2",
-                m.role === "user" ? "bg-bg-sunken text-small text-fg" : "border border-line bg-bg",
+                "max-w-[92%] break-words",
+                m.role === "user" ? "rounded-lg bg-raised px-3 py-2 text-small text-ink" : "py-1",
               )}
             >
               {m.role === "assistant" ? (
                 m.content ? (
                   <Markdown className="text-small">{normalizeAiContent(m.content)}</Markdown>
                 ) : streaming ? (
-                  <span className="text-small text-fg-muted">Thinking…</span>
+                  <span className="text-small text-ink-2">Thinking</span>
                 ) : null
               ) : (
                 <p className="whitespace-pre-wrap text-small">{m.content}</p>

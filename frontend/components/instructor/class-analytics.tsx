@@ -136,7 +136,7 @@ function AnalyticsBody({ classId }: { classId: string }) {
           title="Class not found"
           description="It may have been deleted, or you are not its owner."
           action={
-            <Link href="/instructor" className="text-accent hover:underline">
+            <Link href="/instructor" className="text-accent-ink hover:underline">
               Back to classes
             </Link>
           }
@@ -152,15 +152,15 @@ function AnalyticsBody({ classId }: { classId: string }) {
 
   const joinCode = code ? (
     <span className="inline-flex items-center gap-1">
-      <span className="text-label text-fg-faint">Join code</span>
-      <code className="font-mono tabular-nums text-fg">{code}</code>
+      <span className="text-small text-ink-2">Join code</span>
+      <code className="font-mono tabular-nums text-body text-ink">{code}</code>
       <IconButton icon="copy" label="Copy join code" size="sm" onClick={() => copy(code)} />
     </span>
   ) : null;
 
   const header = (
     <>
-      <Link href="/instructor" className="text-small text-accent hover:underline">
+      <Link href="/instructor" className="text-small text-accent-ink hover:underline">
         Back to classes
       </Link>
       <PageHeader
@@ -198,57 +198,53 @@ function AnalyticsBody({ classId }: { classId: string }) {
     <>
       {header}
       <section aria-labelledby="mod-summary" className="mb-8">
-        <h2 id="mod-summary" className="mb-3 text-h4">Modules</h2>
-        <ul className="grid gap-4 md:grid-cols-2">
+        <h2 id="mod-summary" className="mb-3 text-section font-medium">Modules</h2>
+        <ul className="divide-y divide-line rounded-lg border border-line bg-card">
           {data.modules.map((m) => (
-            <li key={m.moduleId} className="rounded-md border border-line bg-bg-raised p-4">
-              <p className="mb-2 text-small font-medium">{m.title}</p>
-              <div className="flex flex-col gap-2 text-caption text-fg-muted">
-                <BarMeter
-                  value={m.masteredCount}
-                  max={total}
-                  tone="success"
-                  label={`${m.title}: ${m.masteredCount} of ${total} mastered`}
-                />
-                <BarMeter
-                  value={m.inProgressCount}
-                  max={total}
-                  tone="warning"
-                  label={`${m.title}: ${m.inProgressCount} of ${total} in progress`}
-                />
-                <span>
-                  {m.masteredCount} mastered, {m.inProgressCount} in progress of {total}. Avg quiz best{" "}
-                  <span className="font-mono tabular-nums">{pct(m.avgQuizBest)}</span>
-                </span>
-              </div>
+            <li
+              key={m.moduleId}
+              className="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(96px,200px)] items-center gap-x-6 gap-y-1 px-4 py-2 md:grid-cols-[minmax(0,1fr)_200px_240px_80px]"
+            >
+              <span className="text-body font-medium">{m.title}</span>
+              <BarMeter
+                value={m.masteredCount}
+                max={total}
+                label={`${m.title}: ${m.masteredCount} of ${total} mastered`}
+              />
+              <span className="font-mono tabular-nums text-meta text-ink-2 max-md:col-span-2">
+                {m.masteredCount}/{total} mastered, {m.inProgressCount} in progress
+              </span>
+              <span className="font-mono tabular-nums text-meta text-ink-2 md:text-right max-md:col-span-2">
+                quiz {pct(m.avgQuizBest)}
+              </span>
             </li>
           ))}
         </ul>
       </section>
 
       <section aria-labelledby="members" className="mb-8">
-        <h2 id="members" className="mb-3 text-h4">Members</h2>
-        <div className="overflow-x-auto rounded-md border border-line">
-          <table className="w-full text-left text-small">
-            <thead className="bg-bg-sunken text-label text-fg-faint">
+        <h2 id="members" className="mb-3 text-section font-medium">Members</h2>
+        <div className="overflow-x-auto rounded-lg border border-line bg-card">
+          <table className="w-full text-left text-body">
+            <thead className="bg-raised text-small text-ink-2">
               <tr>
-                <th scope="col" className="px-4 py-2 font-medium">Name</th>
-                <th scope="col" className="px-4 py-2 font-medium">Last active</th>
-                <th scope="col" className="px-4 py-2 font-medium">Lessons</th>
-                <th scope="col" className="px-4 py-2 font-medium">Quiz avg</th>
-                <th scope="col" className="px-4 py-2 font-medium">Challenges</th>
-                <th scope="col" className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="px-4 py-2 font-normal">Name</th>
+                <th scope="col" className="px-4 py-2 font-normal">Last active</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Lessons</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Quiz avg</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Challenges</th>
+                <th scope="col" className="px-4 py-2 font-normal"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {data.members.map((m) => (
-                <tr key={m.userId} className="border-t border-line">
-                  <td className="px-4 py-2 font-medium">{memberName(m)}</td>
-                  <td className="px-4 py-2 text-fg-muted">{formatDate(m.lastActiveAt) || "Never"}</td>
-                  <td className="px-4 py-2 font-mono tabular-nums text-fg-muted">{m.lessonsCompleted}</td>
-                  <td className="px-4 py-2 font-mono tabular-nums text-fg-muted">{pct(m.quizAverage)}</td>
-                  <td className="px-4 py-2 font-mono tabular-nums text-fg-muted">{m.challengesPassed}</td>
-                  <td className="px-4 py-2 text-right">
+                <tr key={m.userId} className="h-9 border-t border-line hover:bg-raised">
+                  <td className="px-4 py-1 font-medium">{memberName(m)}</td>
+                  <td className="px-4 py-1 text-small text-ink-2">{formatDate(m.lastActiveAt) || "Never"}</td>
+                  <td className="px-4 py-1 text-right font-mono tabular-nums text-meta text-ink-2">{m.lessonsCompleted}</td>
+                  <td className="px-4 py-1 text-right font-mono tabular-nums text-meta text-ink-2">{pct(m.quizAverage)}</td>
+                  <td className="px-4 py-1 text-right font-mono tabular-nums text-meta text-ink-2">{m.challengesPassed}</td>
+                  <td className="px-4 py-1 text-right">
                     <IconButton
                       icon="trash"
                       label={`Remove ${memberName(m)}`}
@@ -264,7 +260,7 @@ function AnalyticsBody({ classId }: { classId: string }) {
       </section>
 
       <section aria-labelledby="heat" className="mb-8">
-        <h2 id="heat" className="mb-3 text-h4">Progress by module</h2>
+        <h2 id="heat" className="mb-3 text-section font-medium">Progress by module</h2>
         <HeatGrid
           rows={data.members.map((m) => ({ id: m.userId, label: memberName(m) }))}
           cols={MODULES.map((m, i) => ({ id: m.id, label: String(i + 1) }))}
@@ -294,7 +290,7 @@ function AnalyticsBody({ classId }: { classId: string }) {
           </>
         }
       >
-        <p className="text-small text-fg-muted">This cannot be undone, but the learner can rejoin with the join code.</p>
+        <p className="text-small text-ink-2">This cannot be undone, but the learner can rejoin with the join code.</p>
       </Dialog>
     </>
   );

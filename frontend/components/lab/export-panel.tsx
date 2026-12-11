@@ -147,7 +147,7 @@ export function ExportPanel({
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
       >
         {isEmpty ? (
-          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-small text-fg-muted">
+          <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-small text-ink-2">
             Nothing to export yet. Add a gate to the circuit.
           </p>
         ) : loading ? (
@@ -159,16 +159,16 @@ export function ExportPanel({
             <Skeleton className="h-4 w-1/2" />
           </div>
         ) : error ? (
-          <div role="alert" className="flex flex-col gap-2 rounded-md border border-danger/45 bg-danger/10 px-4 py-3">
-            <p className="flex items-center gap-2 text-body font-medium text-danger">
+          <div role="alert" className="flex flex-col gap-2 rounded-lg border border-negative/45 px-4 py-3">
+            <p className="flex items-center gap-2 text-body font-medium text-negative">
               <Icon name="alert" />
               {error instanceof ApiError && error.code === "UNSUPPORTED_GATE"
                 ? "A gate cannot be exported"
                 : "Export failed"}
             </p>
-            <p className="text-small text-fg-muted">{describeError(error)}</p>
+            <p className="text-small text-ink-2">{describeError(error)}</p>
             {error instanceof ApiError && error.code && (
-              <p className="font-mono text-caption tabular-nums text-fg-faint">{error.code}</p>
+              <p className="font-mono text-meta tabular-nums text-ink-3">{error.code}</p>
             )}
             <div>
               <Button size="sm" icon="refresh" onClick={() => setRetry((n) => n + 1)}>
@@ -181,10 +181,10 @@ export function ExportPanel({
             {data.warnings.length > 0 && (
               <ul
                 aria-label="Export warnings"
-                className="flex flex-col gap-1 rounded-md border border-warning/45 bg-warning/10 px-3 py-2"
+                className="flex flex-col gap-1 rounded-lg border border-warning/45 px-3 py-2"
               >
                 {data.warnings.map((w, i) => (
-                  <li key={i} className="flex items-start gap-2 text-small text-fg-muted">
+                  <li key={i} className="flex items-start gap-2 text-small text-ink-2">
                     <Badge tone="warning">Warning</Badge>
                     <span>{w}</span>
                   </li>
@@ -205,7 +205,7 @@ export function ExportPanel({
               <Button size="sm" icon="download" onClick={onDownload}>
                 {tab === "qasm" ? "Download circuit.qasm" : "Download circuit.py"}
               </Button>
-              <Button size="sm" variant="primary" icon="code" onClick={onOpenInCode}>
+              <Button size="sm" icon="code" onClick={onOpenInCode}>
                 Open in Code
               </Button>
             </div>

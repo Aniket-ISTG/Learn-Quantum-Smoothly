@@ -40,14 +40,15 @@ export function DashboardView() {
     return (
       <div role="status" aria-busy="true" className="flex flex-col gap-6">
         <span className="sr-only">Loading your progress</span>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-6 md:grid-cols-5">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-16" />
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Skeleton className="h-16" />
+        <div className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-32" />
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
       </div>
@@ -77,13 +78,13 @@ export function DashboardView() {
     return (
       <div className="flex flex-col gap-8">
         <Card className="flex flex-col items-start gap-3 p-6">
-          <h2 className="text-h3 font-semibold text-fg">Start with {first.title}</h2>
-          <p className="text-small text-fg-muted">
+          <h2 className="text-sub font-medium text-ink">Start with {first.title}</h2>
+          <p className="text-small text-ink-2">
             Nothing recorded yet. Complete a lesson, take a quiz or pass a challenge and your numbers appear here.
           </p>
           <ButtonLink href={lessonHref(first.id)}>Start learning</ButtonLink>
         </Card>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
           <RecommendationsCard />
           <MyClassesCard />
         </div>
@@ -98,15 +99,15 @@ export function DashboardView() {
 
   let continueCard;
   if (d.nextModule === null) {
-    continueCard = <p className="text-body text-fg">All modules mastered</p>;
+    continueCard = <p className="text-body text-ink">All modules mastered</p>;
   } else {
     const mod = moduleById(d.nextModule);
     const next = lessonsOfModule(d.nextModule).find((l) => !doneIds.has(l.id));
     continueCard = (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-caption text-fg-faint">{mod?.title ?? d.nextModule}</p>
-          <p className="text-body font-medium text-fg">{next ? next.title : "Module quiz"}</p>
+          <p className="text-small text-ink-2">{mod?.title ?? d.nextModule}</p>
+          <p className="text-body font-medium text-ink">{next ? next.title : "Module quiz"}</p>
         </div>
         <ButtonLink href={next ? lessonHref(next.id) : `/learn/${d.nextModule}`}>Continue</ButtonLink>
       </div>
@@ -119,8 +120,8 @@ export function DashboardView() {
         <Stat label="Lessons completed" value={d.totals.lessonsCompleted} format={(n) => `${Math.round(n)} / ${LESSON_OUTLINE.length}`} />
         {d.totals.quizAverage === null ? (
           <div className="flex flex-col gap-1">
-            <span className="text-label text-fg-faint">Quiz average</span>
-            <span className="font-mono tabular-nums text-h3 text-fg">—</span>
+            <span className="text-small text-ink-2">Quiz average</span>
+            <span className="font-mono tabular-nums text-title text-ink">—</span>
           </div>
         ) : (
           <Stat label="Quiz average" value={d.totals.quizAverage * 100} format={(n) => `${Math.round(n)}%`} />
@@ -136,14 +137,14 @@ export function DashboardView() {
 
       <Card className="p-4">{continueCard}</Card>
 
-      <section aria-labelledby="mastery-h" className="flex flex-col gap-3">
-        <h2 id="mastery-h" className="text-h4 font-semibold text-fg">
+      <section aria-labelledby="mastery-h" className="flex flex-col gap-2">
+        <h2 id="mastery-h" className="text-sub font-medium text-ink">
           Module mastery
         </h2>
         <ModuleGrid modules={d.modules} weak={d.weakModules} />
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
         <RecentActivity items={d.recent} />
         <div className="flex flex-col gap-6">
           <RecommendationsCard />

@@ -2,11 +2,33 @@
 
 import type { DisplayReadoutProps } from "@/lib/circuit-builder/types";
 import { BlochSphere } from "./bloch-sphere";
+import { AmplitudeGrid } from "./amplitude-grid";
+import { DensityMatrixView } from "./density-matrix";
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
-  const empty = <span className="text-[10px] text-fg-faint">—</span>;
+  if (gate.gate === "Amps") {
+    return (
+      <AmplitudeGrid
+        span={gate.span}
+        amplitudes={display?.amplitudes ?? null}
+        probabilities={display?.probabilities ?? null}
+        pure={display?.pure ?? null}
+      />
+    );
+  }
+  if (gate.gate === "Density") {
+    return <DensityMatrixView rho={display?.density ?? null} span={gate.span} faded={!display?.density} />;
+  }
+  if (gate.gate === "Bloch" && !display?.bloch) {
+    return (
+      <div className="flex h-full w-full items-center justify-center opacity-40" title="No state yet">
+        <BlochSphere vector={{ x: 0, y: 0, z: 0 }} size={52} />
+      </div>
+    );
+  }
+  const empty = <span className="text-ink-3">—</span>;
   let body = empty;
   let title: string | undefined;
 
@@ -15,8 +37,8 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
       case "bloch":
         if (display.bloch) {
           return (
-            <div className="flex h-10 w-10 flex-col items-center justify-center">
-              <BlochSphere vector={display.bloch} size={40} />
+            <div className="flex h-full w-full flex-col items-center justify-center">
+              <BlochSphere vector={display.bloch} size={52} />
             </div>
           );
         }
@@ -59,14 +81,10 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
   return (
     <div
       title={title}
-      className="flex h-10 w-10 flex-col items-center justify-center overflow-hidden text-center font-mono tabular-nums text-[10px] leading-tight"
+      className="flex h-full w-full flex-col items-center justify-center overflow-hidden text-center font-mono text-[11px] leading-3 tabular-nums text-ink"
     >
       {body}
-      {showIf && (
-        <span className="text-[8px] text-fg-faint">
-          if {pct(display.conditionProbability)}
-        </span>
-      )}
+      {showIf && <span className="text-ink-3">if {pct(display.conditionProbability)}</span>}
     </div>
   );
 }

@@ -1,43 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { Wordmark } from "@/components/ui/wordmark";
 import { LESSON_OUTLINE, MODULES, TRACKS } from "@/content/curriculum";
 import { useSession } from "@/lib/auth/use-session";
-import { cn } from "@/lib/ui/cn";
-import { useCountUp, useInView as useInViewRaw } from "@/lib/ui/motion";
+import { useCountUp, useInView } from "@/lib/ui/motion";
 import { useStartHref } from "./hero";
+import { CircuitDiagram, type DiagramCell } from "./mini-circuit";
 
-const noopSubscribe = () => () => {};
-
-// useInViewRaw reports true on the server (no IntersectionObserver) but false on the first
-// client render, which changed data-inview during hydration. Hold false until mounted.
-function useInView<T extends Element>(opts?: { once?: boolean; rootMargin?: string }): [RefObject<T | null>, boolean] {
-  const [ref, inView] = useInViewRaw<T>(opts);
-  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  return [ref, mounted && inView];
-}
-
-function Divider() {
-  return <div aria-hidden="true" className="h-px w-full bg-gradient-to-r from-transparent via-line-strong to-transparent" />;
-}
-
-function Section({ id, label, title, children }: { id?: string; label: string; title: string; children: ReactNode }) {
-  const [ref, inView] = useInView<HTMLElement>({ rootMargin: "0px 0px -10% 0px" });
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <>
-      <Divider />
-      <section id={id} ref={ref} data-inview={inView} className="reveal py-24">
-        <div className="mx-auto max-w-[1200px] px-6">
-          <p className="text-label text-accent">{label}</p>
-          <h2 className="mt-3 max-w-[640px] text-h2 text-fg">{title}</h2>
-          <div className="mt-12">{children}</div>
-        </div>
-      </section>
-    </>
+    <section id={id} className="border-t border-line py-16 md:py-20">
+      <div className="mx-auto max-w-[1200px] px-6">
+        <h2 className="max-w-[640px] text-title font-medium text-ink">{title}</h2>
+        <div className="mt-10">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -45,17 +26,19 @@ export function SiteHeader() {
   const startHref = useStartHref();
   const { status } = useSession();
   return (
-    <header className="surface-glass sticky top-0 z-40 border-x-0 border-t-0">
+    <header className="sticky top-0 z-40 border-b border-line bg-paper">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold text-fg">
-          <span className="gate-single inline-flex size-6 shrink-0 items-center justify-center rounded-sm font-mono text-caption">|ψ⟩</span>
-          <span className="whitespace-nowrap max-sm:hidden">Learn Quantum Smoothly</span>
+        <Link href="/" aria-label="qMentor home" className="inline-flex">
+          <Wordmark />
         </Link>
         <nav className="flex shrink-0 items-center gap-2" aria-label="Primary">
           {status !== "signed-in" && (
-            <ButtonLink href="/login" variant="ghost" size="sm">
+            <Link
+              href="/login"
+              className="inline-flex h-8 items-center rounded-md px-3 text-small font-medium text-ink-2 transition-colors duration-150 ease-out hover:text-ink"
+            >
               Sign in
-            </ButtonLink>
+            </Link>
           )}
           <ButtonLink href={startHref} variant="primary" size="sm">
             Start learning
@@ -67,11 +50,11 @@ export function SiteHeader() {
 }
 
 function CountStat({ label, value, start }: { label: string; value: number; start: boolean }) {
-  const n = useCountUp(value, { start });
+  const n = useCountUp(value, { start, durationMs: 600 });
   return (
     <div>
-      <div className="font-mono text-h1 tabular-nums text-fg">{Math.round(n)}</div>
-      <div className="mt-1 text-small text-fg-muted">{label}</div>
+      <div className="font-mono text-title tabular-nums text-ink">{Math.round(n)}</div>
+      <div className="mt-1 text-small text-ink-2">{label}</div>
     </div>
   );
 }
@@ -79,12 +62,8 @@ function CountStat({ label, value, start }: { label: string; value: number; star
 export function ProofStrip() {
   const [ref, inView] = useInView<HTMLDivElement>();
   return (
-    <section className="py-16">
-      <div
-        ref={ref}
-        data-inview={inView}
-        className="reveal mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-6 md:grid-cols-4"
-      >
+    <section className="border-t border-line py-12">
+      <div ref={ref} className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-6 md:grid-cols-4">
         <CountStat label="Modules" value={MODULES.length} start={inView} />
         <CountStat label="Lessons" value={LESSON_OUTLINE.length} start={inView} />
         <CountStat label="Learning tracks" value={TRACKS.length} start={inView} />
@@ -94,106 +73,79 @@ export function ProofStrip() {
   );
 }
 
-function Mock({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div aria-hidden="true" className={cn("mt-auto rounded-sm border border-line bg-bg-sunken p-3 font-mono text-caption text-fg-muted", className)}>
-      {children}
-    </div>
-  );
-}
+const LAB_FIGURE: DiagramCell[][] = [
+  [{ wire: 0, gate: "H", glyph: "box" }],
+  [{ wire: 0, gate: "T", glyph: "box" }],
+  [
+    { wire: 0, gate: "Control", glyph: "control" },
+    { wire: 1, gate: "X", glyph: "target" },
+  ],
+  [{ wire: 1, gate: "H", glyph: "box" }],
+];
 
-interface BentoItem {
-  title: string;
-  copy: string;
-  icon: IconName;
-  span: string;
-  mock: ReactNode;
-}
-
-const BENTO: BentoItem[] = [
-  {
-    title: "Circuit lab",
-    copy: "Drag gates onto wires and watch amplitudes, probabilities and the Bloch sphere update.",
-    icon: "circuit",
-    span: "md:col-span-4",
-    mock: (
-      <div className="space-y-3">
-        {[["H", "gate-single"], ["T", "gate-phase"]].map(([g, c]) => (
-          <div key={g} className="relative flex h-7 items-center gap-3">
-            <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-            <span className={`${c} relative inline-flex size-7 items-center justify-center rounded-sm`}>{g}</span>
-            <span className="gate-measure relative inline-flex size-7 items-center justify-center rounded-sm">M</span>
-          </div>
-        ))}
-      </div>
-    ),
-  },
+const MORE: { title: string; copy: string; icon: IconName }[] = [
   {
     title: "Code",
     copy: "Write Qiskit, PennyLane or Cirq and run it, or paste OpenQASM.",
     icon: "code",
-    span: "md:col-span-2",
-    mock: <div className="text-accent-2">qc.h(0)<br />qc.cx(0, 1)</div>,
   },
   {
     title: "AI tutor",
     copy: "Ask about the lesson or circuit you have open, and get help reading an error.",
-    icon: "sparkles",
-    span: "md:col-span-2",
-    mock: <div className="text-fg">Why is the output 50/50?</div>,
+    icon: "message",
   },
   {
     title: "Challenges",
     copy: "Build a circuit or write code to a spec. Submissions are graded automatically.",
     icon: "trophy",
-    span: "md:col-span-2",
-    mock: <div><span className="text-success">pass</span> bell-state</div>,
   },
   {
     title: "Analytics",
     copy: "See progress per module, weak spots and what to study next.",
     icon: "chart",
-    span: "md:col-span-2",
-    mock: (
-      <div className="flex h-8 items-end gap-1">
-        {[40, 70, 55, 90].map((h) => (
-          <div key={h} className="w-full rounded-sm bg-accent/60" style={{ height: `${h}%` }} />
-        ))}
-      </div>
-    ),
   },
 ];
 
-export function Bento() {
+export function Features() {
   return (
-    <Section id="features" label="Platform" title="Everything a learner needs, in one place.">
-      <div className="grid gap-4 md:grid-cols-6">
-        {BENTO.map((b, i) => (
-          <div
-            key={b.title}
-            className={cn("enter flex h-[260px] flex-col rounded-md border border-line bg-bg-raised p-5", b.span)}
-            style={{ "--stagger": `${i * 40}ms` } as CSSProperties}
-          >
-            <Icon name={b.icon} size={20} className="text-accent" />
-            <h3 className="mt-3 text-h4 text-fg">{b.title}</h3>
-            <p className="mt-1 mb-4 text-small text-fg-muted">{b.copy}</p>
-            <Mock>{b.mock}</Mock>
-          </div>
-        ))}
+    <Section id="features" title="Everything a learner needs, in one place">
+      <div className="grid items-center gap-8 rounded-lg border border-line bg-paper-card p-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:p-8">
+        <div>
+          <Icon name="circuit" className="text-ink-2" />
+          <h3 className="mt-3 text-sub font-medium text-ink">Circuit lab</h3>
+          <p className="mt-2 max-w-[400px] text-body text-ink-2">
+            Drag gates onto wires and watch amplitudes, probabilities and the Bloch sphere update.
+          </p>
+        </div>
+        <div
+          aria-hidden="true"
+          className="bg-graph flex items-center justify-center overflow-x-auto rounded-md border border-line p-6"
+        >
+          <CircuitDiagram wires={2} columns={LAB_FIGURE} />
+        </div>
       </div>
+      <ul className="mt-6 divide-y divide-line border-y border-line">
+        {MORE.map((m) => (
+          <li key={m.title} className="grid grid-cols-[16px_1fr] gap-x-2 gap-y-1 py-5 md:grid-cols-[16px_160px_1fr] md:gap-x-4">
+            <Icon name={m.icon} className="mt-[3px] text-ink-2" />
+            <h3 className="text-body font-medium text-ink">{m.title}</h3>
+            <p className="col-start-2 text-body text-ink-2 md:col-start-3">{m.copy}</p>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
 
 export function CurriculumStrip() {
   return (
-    <Section id="curriculum" label="Curriculum" title={`${TRACKS.length} tracks, ${MODULES.length} modules, ${LESSON_OUTLINE.length} lessons.`}>
-      <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Section id="curriculum" title={`${TRACKS.length} tracks, ${MODULES.length} modules, ${LESSON_OUTLINE.length} lessons`}>
+      <ol className="divide-y divide-line rounded-lg border border-line bg-paper-card">
         {TRACKS.map((t, i) => (
-          <li key={t.id} className="flex min-h-[148px] flex-col rounded-md border border-line bg-bg-raised p-4">
-            <span className="font-mono text-caption tabular-nums text-fg-faint">{String(i + 1).padStart(2, "0")}</span>
-            <h3 className="mt-2 text-h4 text-fg">{t.title}</h3>
-            <p className="mt-1 text-small text-fg-muted">{t.summary}</p>
+          <li key={t.id} className="grid gap-x-6 gap-y-1 px-5 py-4 md:grid-cols-[32px_240px_1fr]">
+            <span className="font-mono text-small tabular-nums text-ink-3">{String(i + 1).padStart(2, "0")}</span>
+            <h3 className="text-body font-medium text-ink">{t.title}</h3>
+            <p className="text-body text-ink-2">{t.summary}</p>
           </li>
         ))}
       </ol>
@@ -211,12 +163,12 @@ const CAPS: { label: string; copy: string }[] = [
 
 export function Capabilities() {
   return (
-    <Section id="capabilities" label="Capabilities" title="Built to be checked, not just read.">
+    <Section id="capabilities" title="Built to be checked, not just read">
       <dl className="divide-y divide-line border-y border-line">
         {CAPS.map((c) => (
           <div key={c.label} className="grid gap-2 py-5 md:grid-cols-[240px_1fr]">
-            <dt className="text-label text-fg-muted">{c.label}</dt>
-            <dd className="text-body text-fg">{c.copy}</dd>
+            <dt className="text-small font-medium text-ink-2">{c.label}</dt>
+            <dd className="text-body text-ink">{c.copy}</dd>
           </div>
         ))}
       </dl>
@@ -227,23 +179,28 @@ export function Capabilities() {
 export function CtaBand() {
   const startHref = useStartHref();
   return (
-    <Section label="Start" title="Build your first circuit in a few minutes.">
-      <ButtonLink href={startHref} variant="primary" size="lg" icon="chevron-right">
-        Start learning
-      </ButtonLink>
-    </Section>
+    <section className="border-t border-line py-16 md:py-20">
+      <div className="mx-auto max-w-[1200px] px-6">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-lg border border-line bg-paper-card p-6 md:p-8">
+          <h2 className="max-w-[640px] text-title font-medium text-ink">Build your first circuit in a few minutes</h2>
+          <ButtonLink href={startHref} variant="primary" size="lg">
+            Start learning
+          </ButtonLink>
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-line py-8">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 text-small text-fg-muted">
-        <span>Learn Quantum Smoothly</span>
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 text-small text-ink-2">
+        <Wordmark mark={false} className="[&_span]:text-body" />
         <nav className="flex gap-4" aria-label="Footer">
-          <Link href="/learn" className="hover:text-fg">Learn</Link>
-          <Link href="/lab" className="hover:text-fg">Lab</Link>
-          <Link href="/login" className="hover:text-fg">Sign in</Link>
+          <Link href="/learn" className="transition-colors duration-150 ease-out hover:text-ink">Learn</Link>
+          <Link href="/lab" className="transition-colors duration-150 ease-out hover:text-ink">Lab</Link>
+          <Link href="/login" className="transition-colors duration-150 ease-out hover:text-ink">Sign in</Link>
         </nav>
       </div>
     </footer>

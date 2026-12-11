@@ -132,21 +132,19 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
 
   return (
     <ResizableGroup id="challenge-main" orientation="horizontal">
-      <ResizablePanel id="challenge-prompt" defaultSize={38} minSize={22} className="min-h-0">
-        <div className="h-full min-h-0 overflow-auto p-5">
+      <ResizablePanel id="challenge-prompt" defaultSize={38} minSize={22} className="min-h-0 bg-card">
+        <div className="h-full min-h-0 overflow-auto p-6">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={challenge.difficulty === "intro" ? "success" : challenge.difficulty === "core" ? "accent" : "violet"}>
-              {challenge.difficulty}
-            </Badge>
-            <span className="text-small text-fg-muted">
+            <Badge>{challenge.difficulty}</Badge>
+            <span className="text-small text-ink-2">
               {moduleById(challenge.moduleId)?.title ?? challenge.moduleId}
             </span>
           </div>
-          <h1 className="mt-2 text-h2 font-semibold text-fg">{challenge.title}</h1>
+          <h1 className="mt-2 text-section font-medium text-ink">{challenge.title}</h1>
           <Markdown className="mt-3">{challenge.prompt}</Markdown>
 
-          <h2 className="mt-5 text-label text-fg-muted">Constraints</h2>
-          <ul className="mt-2 space-y-1 text-small text-fg">
+          <h2 className="mt-6 text-small text-ink-2">Constraints</h2>
+          <ul className="mt-2 space-y-1 text-small text-ink">
             <li>
               {challenge.qubits} qubit{challenge.qubits === 1 ? "" : "s"}
             </li>
@@ -159,16 +157,16 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
 
           {params.length > 0 && (
             <>
-              <h2 className="mt-5 text-label text-fg-muted">Example parameters</h2>
+              <h2 className="mt-6 text-small text-ink-2">Example parameters</h2>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-small">
                 {params.map(([k, v]) => (
                   <div key={k} className="contents">
-                    <dt className="font-mono text-fg-muted">{k}</dt>
-                    <dd className="font-mono text-fg">{JSON.stringify(v)}</dd>
+                    <dt className="font-mono text-ink-2">{k}</dt>
+                    <dd className="font-mono text-ink">{JSON.stringify(v)}</dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-2 text-caption text-fg-faint">
+              <p className="mt-2 text-meta text-ink-3">
                 Hidden cases use other parameters, so solve the general problem.
               </p>
             </>
@@ -188,7 +186,7 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
                 idPrefix="challenge-kind"
               />
             ) : (
-              <span className="pb-2 text-label text-fg-muted">{KIND_LABEL[kinds[0]]}</span>
+              <span className="pb-2 text-small text-ink-2">{KIND_LABEL[kinds[0]]}</span>
             )}
             <Button variant="primary" size="sm" icon="play" loading={submitting} onClick={submit} className="mb-1">
               Submit
@@ -217,7 +215,7 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
             >
               {kinds.includes("code") && (
                 <div className="flex flex-col gap-2">
-                  <p className="text-small text-fg-muted">
+                  <p className="text-small text-ink-2">
                     Qiskit only. Define <code className="font-mono">build(**params)</code> and return a QuantumCircuit.
                     Ctrl/Cmd+Enter submits.
                   </p>

@@ -12,7 +12,8 @@ interface BlochSphereProps {
 export function BlochSphere({ vector, size = 120, label, measured = false }: BlochSphereProps) {
   const s = size;
   const c = s / 2;
-  const r = 0.3 * s;
+  const compact = s < 80;
+  const r = (compact ? 0.44 : 0.3) * s;
   const project = (x: number, y: number, z: number): [number, number] => [
     c + r * (y - 0.45 * x),
     c + r * (0.3 * x - z),
@@ -32,8 +33,8 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
   ];
   const [tx, ty] = project(vector.x, vector.y, vector.z);
   const length = Math.hypot(vector.x, vector.y, vector.z);
-  const fontSize = Math.max(8, s * 0.09);
-  const showLabels = s >= 80;
+  const fontSize = Math.max(10, s * 0.1);
+  const showLabels = !compact;
   const labels: { text: string; at: [number, number, number] }[] = [
     { text: "|0⟩", at: [0, 0, 1.25] },
     { text: "|1⟩", at: [0, 0, -1.25] },
@@ -49,18 +50,21 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
         width={s}
         height={s}
         role="img"
+        shapeRendering="geometricPrecision"
         aria-label={label ? `${label} Bloch sphere: ${title}` : `Bloch sphere: ${title}`}
       >
         <title>{title}</title>
-        <g className="text-line-strong" stroke="currentColor" fill="none" strokeWidth={1}>
-          <circle cx={c} cy={c} r={r} />
-          <polyline points={equator} />
+        <g className={compact ? "text-ink/25" : "text-ink/30"} stroke="currentColor" fill="none" strokeWidth={compact ? 0.75 : 1}>
           {axes.map(([x, y, z], i) => {
             const [px, py] = project(x, y, z);
-            return <line key={i} x1={c} y1={c} x2={px} y2={py} strokeDasharray="2 2" />;
+            return <line key={i} x1={c} y1={c} x2={px} y2={py} />;
           })}
         </g>
-        <g className="text-fg-faint" fill="currentColor" fontSize={fontSize} textAnchor="middle">
+        <g className="text-ink/80" stroke="currentColor" fill="none" strokeWidth={compact ? 1 : 1}>
+          <circle cx={c} cy={c} r={r} />
+          <polyline points={equator} />
+        </g>
+        <g className="text-ink-3" fill="currentColor" fontSize={fontSize} textAnchor="middle">
           {showLabels && labels.map((l) => {
             const [px, py] = project(...l.at);
             return (
@@ -71,16 +75,16 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
           })}
         </g>
         <g className="text-accent" stroke="currentColor" fill="currentColor">
-          <line x1={c} y1={c} x2={tx} y2={ty} strokeWidth={2} />
-          <circle cx={tx} cy={ty} r={3} stroke="none" />
+          <line x1={c} y1={c} x2={tx} y2={ty} strokeWidth={compact ? 2 : 1.5} strokeLinecap="round" />
+          <circle cx={tx} cy={ty} r={compact ? 2.75 : 3} stroke="none" />
         </g>
-        {length < 0.999 && (
+        {length < 0.999 && !compact && (
           <text
             x={2}
             y={s - fontSize / 2}
             textAnchor="start"
             fontSize={fontSize}
-            className="text-fg-faint"
+            className="text-ink-3"
             fill="currentColor"
           >
             mixed
@@ -88,13 +92,9 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
         )}
       </svg>
       {(label || measured) && (
-        <figcaption className="flex items-center gap-1 font-mono text-caption tabular-nums text-fg-muted">
+        <figcaption className="flex items-center gap-2 font-mono text-meta tabular-nums text-ink-2">
           {label && <span>{label}</span>}
-          {measured && (
-            <span className="rounded-sm border border-line-strong bg-bg-sunken px-1 text-fg">
-              measured
-            </span>
-          )}
+          {measured && <span className="text-ink-3">measured</span>}
         </figcaption>
       )}
     </figure>

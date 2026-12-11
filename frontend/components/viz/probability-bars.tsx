@@ -14,7 +14,7 @@ export interface ProbabilityBarsProps {
   height?: number;
 }
 
-const SERIES_BG = ["bg-accent", "bg-accent-2", "bg-success", "bg-warning"];
+const SERIES_BG = ["bg-accent", "bg-ink-2", "bg-ink-3", "bg-ink/25"];
 
 function clamp01(n: number): number {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
@@ -33,7 +33,7 @@ export function ProbabilityBars({ series, max = 32, ariaLabel, height = 160 }: P
     <figure className="m-0">
       <div role="img" aria-label={ariaLabel}>
         {shown.length > 1 && (
-          <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-muted" aria-hidden="true">
+          <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-2" aria-hidden="true">
             {shown.map((s, i) => (
               <li key={s.id} className="flex items-center gap-1.5">
                 <span className={cn("inline-block h-2 w-2 rounded-sm", SERIES_BG[i])} />
@@ -43,12 +43,12 @@ export function ProbabilityBars({ series, max = 32, ariaLabel, height = 160 }: P
           </ul>
         )}
         {keys.length === 0 ? (
-          <p className="text-small text-fg-faint" aria-hidden="true">
-            No outcomes to show.
+          <p className="text-small text-ink-3" aria-hidden="true">
+            No outcomes to show
           </p>
         ) : (
           <div className="overflow-x-auto" aria-hidden="true">
-            <div className="flex min-w-min items-end gap-2 border-b border-line" style={{ height }}>
+            <div className="flex min-w-min items-end gap-2 border-b border-ink/15" style={{ height }}>
               {keys.map((k) => (
                 <div key={k} className="flex h-full min-w-6 flex-1 items-end justify-center gap-0.5">
                   {shown.map((s, i) => {
@@ -68,7 +68,7 @@ export function ProbabilityBars({ series, max = 32, ariaLabel, height = 160 }: P
             </div>
             <div className="flex items-start gap-2 pt-1">
               {keys.map((k) => (
-                <div key={k} className="min-w-6 flex-1 text-center font-mono text-caption tabular-nums text-fg-muted">
+                <div key={k} className="min-w-6 flex-1 text-center font-mono text-meta tabular-nums text-ink-2">
                   {k}
                 </div>
               ))}
@@ -77,7 +77,7 @@ export function ProbabilityBars({ series, max = 32, ariaLabel, height = 160 }: P
         )}
       </div>
       {total > keys.length && (
-        <figcaption className="mt-1 font-mono text-caption tabular-nums text-fg-faint">
+        <figcaption className="mt-1 font-mono text-meta tabular-nums text-ink-3">
           Showing top {keys.length} of {total} outcomes
         </figcaption>
       )}

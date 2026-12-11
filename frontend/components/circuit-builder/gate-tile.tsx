@@ -1,32 +1,46 @@
 "use client";
 
-import { FAMILY_CLASSES, GATES } from "@/lib/circuit-builder/gates";
-import type { GateTileProps } from "@/lib/circuit-builder/types";
+import type { ReactNode } from "react";
+import type { GateKey, GateTileProps } from "@/lib/circuit-builder/types";
+import { glyphFor } from "./notation-layout";
+import type { Glyph } from "./notation-layout";
+import { GateGlyph } from "./notation";
 
-const TONE_CLASSES: Record<NonNullable<GateTileProps["tone"]>, string> = {
-  idle: "",
-  armed: "border-accent!",
-  selected: "border-accent! glow-accent",
-  error: "border-danger!",
-  ghost: "opacity-80",
-};
+/**
+ * The glyph a gate wears outside any column: Control, AntiControl, Swap and
+ * Measure keep their own marks, displays show the display box, and everything
+ * else (X included) is a box.
+ */
+export function paletteGlyph(gate: GateKey): Glyph {
+  return glyphFor({ gate, span: 1 }, []);
+}
 
-const TILE_PX = 40;
-const CELL_PX = 56;
+export interface GateTileViewProps extends GateTileProps {
+  /** Overrides the glyph. Defaults to `paletteGlyph(gate)`. */
+  glyph?: Glyph;
+  cellPx?: number;
+  children?: ReactNode;
+}
 
-export function GateTile({ gate, span = 1, arg, tone = "idle" }: GateTileProps) {
-  const def = GATES[gate];
-  const height = TILE_PX + CELL_PX * (Math.max(span, 1) - 1);
-  const title = arg ? `${def.title} (${arg})` : def.title;
+export function GateTile({
+  gate,
+  span = 1,
+  arg,
+  tone = "idle",
+  glyph,
+  cellPx,
+  children,
+}: GateTileViewProps) {
   return (
-    <span
-      title={title}
-      style={{ width: TILE_PX, height }}
-      className={`inline-flex select-none items-center justify-center overflow-hidden rounded-sm font-mono font-semibold ${
-        def.label.length > 3 ? "px-0.5 text-[10px] tracking-tighter" : "text-small"
-      } ${FAMILY_CLASSES[def.family]} ${TONE_CLASSES[tone]}`}
+    <GateGlyph
+      gate={gate}
+      glyph={glyph ?? paletteGlyph(gate)}
+      span={span}
+      arg={arg}
+      tone={tone}
+      cellPx={cellPx}
     >
-      {def.label}
-    </span>
+      {children}
+    </GateGlyph>
   );
 }

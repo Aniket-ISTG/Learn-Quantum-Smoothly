@@ -3,7 +3,7 @@
 import { cn } from "@/lib/ui/cn";
 import { useCountUp, useInView } from "@/lib/ui/motion";
 
-const DELTA = { success: "text-success", danger: "text-danger", neutral: "text-fg-muted" } as const;
+const DELTA = { success: "text-positive", danger: "text-negative", neutral: "text-ink-2" } as const;
 
 export function Stat({
   label,
@@ -20,10 +20,10 @@ export function Stat({
   const n = useCountUp(value, { start: inView, decimals: Number.isInteger(value) ? 0 : 2 });
   return (
     <div ref={ref} className="flex flex-col gap-1">
-      <span className="text-label text-fg-faint">{label}</span>
-      <span className="font-mono tabular-nums text-h3 text-fg">{format ? format(n) : n}</span>
+      <span className="text-small text-ink-2">{label}</span>
+      <span className="font-mono tabular-nums text-title text-ink">{format ? format(n) : n}</span>
       {delta ? (
-        <span className={cn("font-mono tabular-nums text-caption", DELTA[delta.tone])}>{delta.text}</span>
+        <span className={cn("font-mono tabular-nums text-small", DELTA[delta.tone])}>{delta.text}</span>
       ) : null}
     </div>
   );

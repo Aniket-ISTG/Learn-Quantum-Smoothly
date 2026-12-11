@@ -5,7 +5,6 @@ import { GATES, MAX_FORMULA_LENGTH } from "@/lib/circuit-builder/gates";
 import type { ParameterEditorProps } from "@/lib/circuit-builder/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { EmptyState } from "@/components/ui/states";
 
 const PRESETS: { label: string; arg: string }[] = [
   { label: "π/4", arg: "pi/4" },
@@ -14,24 +13,31 @@ const PRESETS: { label: string; arg: string }[] = [
   { label: "−π/2", arg: "-pi/2" },
 ];
 
-export function ParameterEditor({
+export function ParameterEditor(props: ParameterEditorProps) {
+  const { selection } = props;
+  if (!selection) {
+    return <p className="text-small text-ink-3">Select a gate to change its angle or size</p>;
+  }
+  const { at, gate } = selection;
+  return (
+    <ParameterForm
+      key={`${at.col}:${at.wire}:${gate.arg ?? ""}:${gate.span}`}
+      {...props}
+      selection={selection}
+    />
+  );
+}
+
+function ParameterForm({
   selection,
   qubits,
   onArgChange,
   onSpanChange,
   onMove,
   onDelete,
-}: ParameterEditorProps) {
-  const [draft, setDraft] = useState(selection?.gate.arg ?? "");
+}: ParameterEditorProps & { selection: NonNullable<ParameterEditorProps["selection"]> }) {
+  const [draft, setDraft] = useState(selection.gate.arg ?? "");
   const [error, setError] = useState<string | null>(null);
-
-  if (!selection) {
-    return (
-      <div className="rounded-md border border-line bg-bg-raised p-4">
-        <EmptyState title="Select a gate to change its angle or size." />
-      </div>
-    );
-  }
 
   const { at, gate } = selection;
   const def = GATES[gate.gate];
@@ -53,12 +59,12 @@ export function ParameterEditor({
   };
 
   return (
-    <div className="rounded-md border border-line bg-bg-raised p-4">
-      <p className="text-label text-fg-muted">{def.title}</p>
+    <div className="flex flex-col gap-3">
+      <p className="text-small text-ink-2">{def.title}</p>
 
       {def.param === "angle" && (
-        <div className="mt-3">
-          <label htmlFor="param-angle" className="text-small font-medium text-fg">
+        <div>
+          <label htmlFor="param-angle" className="text-small text-ink-2">
             Angle (radians)
           </label>
           <Input
@@ -83,7 +89,7 @@ export function ParameterEditor({
             className="mt-1 font-mono text-small tabular-nums"
           />
           {error && (
-            <p id="param-angle-error" role="alert" className="mt-1 text-caption text-danger">
+            <p id="param-angle-error" role="alert" className="mt-1 text-meta text-negative">
               {error}
             </p>
           )}
@@ -105,8 +111,8 @@ export function ParameterEditor({
       )}
 
       {resizable && (
-        <div className="mt-3 flex items-center gap-2" role="group" aria-label="Gate size">
-          <span className="text-small font-medium text-fg">Span</span>
+        <div className="flex items-center gap-2" role="group" aria-label="Gate size">
+          <span className="text-small text-ink-2">Span</span>
           <Button
             size="sm"
             aria-label="Decrease span"
@@ -115,7 +121,7 @@ export function ParameterEditor({
           >
             −
           </Button>
-          <span className="font-mono text-small tabular-nums text-fg">{gate.span}</span>
+          <span className="font-mono text-small tabular-nums text-ink">{gate.span}</span>
           <Button
             size="sm"
             aria-label="Increase span"
@@ -127,7 +133,7 @@ export function ParameterEditor({
         </div>
       )}
 
-      <div className="mt-4 flex gap-2">
+      <div className="flex gap-2">
         <Button size="sm" onClick={onMove}>
           Move
         </Button>

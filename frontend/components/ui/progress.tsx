@@ -1,6 +1,6 @@
 import { cn } from "@/lib/ui/cn";
 
-const TONE = { accent: "bg-accent", success: "bg-success", warning: "bg-warning" } as const;
+const TONE = { accent: "bg-accent", success: "bg-positive", warning: "bg-warning" } as const;
 
 export function ProgressBar({
   value,
@@ -19,11 +19,11 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v * 100)}
-      className="h-0.5 w-full overflow-hidden rounded-sm bg-line"
+      className="h-0.5 w-full overflow-hidden rounded-sm bg-raised"
     >
       <div
-        className={cn("h-full transition-[width] duration-240 ease-out", TONE[tone])}
-        style={{ width: `${v * 100}%` }}
+        className={cn("h-full origin-left transition-transform duration-200 ease-out", TONE[tone])}
+        style={{ transform: `scaleX(${v})` }}
       />
     </div>
   );

@@ -42,10 +42,10 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
   return (
     <section
       aria-label={mode === "export" ? "Export circuit" : "Import circuit"}
-      className="mt-3 rounded-md border border-line bg-bg-raised p-4"
+      className="mt-3 rounded-lg border border-line bg-card p-4"
     >
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-label text-fg-muted">
+        <h2 className="text-small text-ink-2">
           {mode === "export" ? "Export circuit" : "Import circuit"}
         </h2>
         <Button size="sm" onClick={onClose}>
@@ -67,7 +67,7 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
               Copy
             </Button>
             {copyNote && (
-              <span role="status" className="text-small text-fg-muted">
+              <span role="status" className="text-small text-ink-2">
                 {copyNote}
               </span>
             )}
@@ -87,7 +87,7 @@ export function JsonPanel({ mode, exportText, onImport, onClose }: JsonPanelProp
             className={fieldClass}
           />
           {error && (
-            <p role="alert" className="mt-2 text-small text-danger">
+            <p role="alert" className="mt-2 text-small text-negative">
               {error}
             </p>
           )}

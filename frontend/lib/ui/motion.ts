@@ -19,12 +19,29 @@ export function usePrefersReducedMotion(): boolean {
   );
 }
 
+const noopSubscribe = () => () => {};
+
+/** False on the server and on the first client render, true once mounted. */
+function useMounted(): boolean {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Server and first client render both report false, so markup that depends on it hydrates
+ * cleanly. After mount it is true when the element has been seen, or when motion is reduced or
+ * IntersectionObserver is missing.
+ */
 export function useInView<T extends Element>(
   opts?: { once?: boolean; rootMargin?: string },
 ): [RefObject<T | null>, boolean] {
   const ref = useRef<T | null>(null);
   const [inView, setInView] = useState(false);
   const reduced = usePrefersReducedMotion();
+  const mounted = useMounted();
   const once = opts?.once ?? true;
   const rootMargin = opts?.rootMargin ?? "0px";
 
@@ -50,9 +67,10 @@ export function useInView<T extends Element>(
   }, [once, rootMargin]);
 
   const unsupported = typeof IntersectionObserver === "undefined";
-  return [ref, reduced || unsupported ? true : inView];
+  return [ref, mounted && (reduced || unsupported || inView)];
 }
 
+/** Shows the target until `start` is true, so server and client output match. */
 export function useCountUp(
   target: number,
   opts?: { durationMs?: number; decimals?: number; start?: boolean },
@@ -83,5 +101,5 @@ export function useCountUp(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, durationMs, decimals, start, jump]);
 
-  return jump ? round(target) : value;
+  return jump || !start ? round(target) : value;
 }

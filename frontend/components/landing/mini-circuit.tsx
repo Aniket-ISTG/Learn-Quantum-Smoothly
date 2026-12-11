@@ -1,81 +1,113 @@
-import type { CSSProperties } from "react";
+import type { GateKey } from "@/lib/circuit-builder/types";
+import { GateGlyph, LinkLine, NOTATION, Wire } from "@/components/circuit-builder/notation";
+import type { Glyph } from "@/components/circuit-builder/notation-layout";
+import { cn } from "@/lib/ui/cn";
 
-// HTML/CSS only. Base styles are the final frame; the loop runs only when motion is allowed.
-const CSS = `
-.mc-gate { transition: none; }
-.mc-bar { transform: scaleY(1); transform-origin: bottom; }
-.mc-gate-on { box-shadow: 0 0 0 1px currentColor; }
-@media (prefers-reduced-motion: no-preference) {
-  .mc-gate { animation: mc-step 4s infinite; animation-delay: var(--stagger, 0ms); box-shadow: none; }
-  .mc-bar { animation: mc-fill 4s infinite; }
+export interface DiagramCell {
+  wire: number;
+  gate: GateKey;
+  glyph: Glyph;
 }
-@keyframes mc-step {
-  0%, 22% { box-shadow: 0 0 0 1px currentColor; filter: brightness(1.5); }
-  28%, 100% { box-shadow: none; filter: none; }
-}
-@keyframes mc-fill {
-  0%, 45% { transform: scaleY(0); }
-  60%, 92% { transform: scaleY(1); }
-  100% { transform: scaleY(0); }
-}
-`;
 
-function Gate({ label, cls, step }: { label: string; cls: string; step: number }) {
+/** A static circuit drawn with the lab's notation. Columns left to right, one link per column. */
+export function CircuitDiagram({
+  wires,
+  columns,
+  className,
+}: {
+  wires: number;
+  columns: DiagramCell[][];
+  className?: string;
+}) {
+  const row = NOTATION.cell;
+  const col = NOTATION.column;
   return (
-    <span
-      className={`mc-gate mc-gate-on ${cls} inline-flex size-10 items-center justify-center rounded-sm font-mono text-small`}
-      style={{ "--stagger": `${step * 1000}ms` } as CSSProperties}
-    >
-      {label}
-    </span>
-  );
-}
-
-function Bar({ label }: { label: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center gap-2">
-      <div className="flex h-24 w-full items-end rounded-sm border border-line bg-bg-sunken">
-        <div className="mc-bar h-1/2 w-full rounded-sm bg-accent/70" />
+    <div className={cn("flex items-start", className)}>
+      <div className="w-10 shrink-0">
+        {Array.from({ length: wires }, (_, w) => (
+          <div key={w} className="flex items-center font-mono text-meta text-ink-2" style={{ height: row }}>
+            {`q${w}`}
+          </div>
+        ))}
       </div>
-      <span className="font-mono text-caption text-fg-muted">{label}</span>
-      <span className="font-mono text-caption tabular-nums text-fg">50%</span>
+      <div className="relative" style={{ width: col * columns.length, height: row * wires }}>
+        {Array.from({ length: wires }, (_, w) => (
+          <div key={w} className="absolute inset-x-0" style={{ top: w * row, height: row }}>
+            <Wire />
+          </div>
+        ))}
+        {columns.map((cells, c) => {
+          const lo = Math.min(...cells.map((x) => x.wire));
+          const hi = Math.max(...cells.map((x) => x.wire));
+          return (
+            <div key={c} className="absolute top-0" style={{ left: c * col, width: col, height: row * wires }}>
+              {hi > lo ? <LinkLine top={lo * row + row / 2} height={(hi - lo) * row} /> : null}
+              {cells.map((cell) => (
+                <div
+                  key={cell.wire}
+                  className="absolute inset-x-0 flex items-center justify-center"
+                  style={{ top: cell.wire * row, height: row }}
+                >
+                  <GateGlyph gate={cell.gate} glyph={cell.glyph} />
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
+const BELL: DiagramCell[][] = [
+  [{ wire: 0, gate: "H", glyph: "box" }],
+  [
+    { wire: 0, gate: "Control", glyph: "control" },
+    { wire: 1, gate: "X", glyph: "target" },
+  ],
+  [
+    { wire: 0, gate: "Measure", glyph: "measure" },
+    { wire: 1, gate: "Measure", glyph: "measure" },
+  ],
+];
+
+function ResultRow({ bits, changed }: { bits: string; changed?: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-10 shrink-0 font-mono text-small text-ink">{`|${bits}⟩`}</span>
+      <div className="h-2 flex-1 rounded-[2px] bg-raised">
+        <div className="h-full w-full origin-left scale-x-50 rounded-[2px] bg-accent" />
+      </div>
+      <span className="w-12 shrink-0 text-right font-mono text-small tabular-nums text-ink">0.500</span>
+      <span className="w-12 shrink-0 font-mono text-meta tabular-nums text-accent-ink">{changed ? "+0.500" : ""}</span>
+    </div>
+  );
+}
+
+/** Static preview of the lab: the Bell circuit on graph paper and its results. No motion. */
 export function MiniCircuit() {
   return (
     <div
-      className="glow-accent w-full max-w-[460px] rounded-md border border-line bg-bg-raised"
+      className="w-full overflow-hidden rounded-xl border border-line bg-paper-card"
       role="img"
-      aria-label="Example circuit: Hadamard on qubit 0, CNOT from qubit 0 to qubit 1, then measurement. Outcomes 00 and 11 each have probability 50 percent."
+      aria-label="Example from the lab: Hadamard on qubit 0, then a CNOT from qubit 0 to qubit 1, then measurement. Outcomes 00 and 11 each have probability 0.500."
     >
-      <style>{CSS}</style>
-      <div className="flex h-9 items-center border-b border-line px-4">
-        <span className="text-label text-fg-muted">Bell state</span>
-      </div>
-      <div className="relative px-4 py-6" aria-hidden="true">
-        <div className="relative flex h-[88px] flex-col justify-between">
-          <div className="absolute inset-x-0 top-5 h-px bg-line-strong" />
-          <div className="absolute inset-x-0 bottom-5 h-px bg-line-strong" />
-          <div className="absolute left-[139px] top-7 h-5 w-px bg-gate-multi" />
-          <div className="relative flex h-10 items-center gap-6">
-            <span className="w-8 font-mono text-caption text-fg-faint">q0</span>
-            <Gate label="H" cls="gate-single" step={0} />
-            <Gate label="●" cls="gate-multi" step={1} />
-            <Gate label="M" cls="gate-measure" step={2} />
+      <div aria-hidden="true" className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="bg-graph flex min-h-[280px] items-center justify-center overflow-x-auto p-6 md:border-r md:border-line">
+          <CircuitDiagram wires={2} columns={BELL} />
+        </div>
+        <div className="border-t border-line bg-card md:border-t-0">
+          <div className="flex h-10 items-center justify-between border-b border-line px-4">
+            <span className="text-small font-medium text-ink">Results</span>
+            <span className="font-mono text-meta text-ink-2">Updated · 2 changes</span>
           </div>
-          <div className="relative flex h-10 items-center gap-6">
-            <span className="w-8 font-mono text-caption text-fg-faint">q1</span>
-            <span className="size-10" />
-            <Gate label="X" cls="gate-multi" step={1} />
-            <Gate label="M" cls="gate-measure" step={2} />
+          <div className="space-y-3 px-4 py-5">
+            <ResultRow bits="00" />
+            <div className="rounded-md outline-2 outline-offset-4 outline-accent">
+              <ResultRow bits="11" changed />
+            </div>
           </div>
         </div>
-      </div>
-      <div className="flex gap-3 border-t border-line px-4 py-4" aria-hidden="true">
-        <Bar label="00" />
-        <Bar label="11" />
       </div>
     </div>
   );

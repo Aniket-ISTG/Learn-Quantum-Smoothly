@@ -10,9 +10,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-md border border-line bg-bg-raised p-4",
+        "rounded-lg border border-line bg-card p-5",
         interactive &&
-          "transition-colors duration-150 ease-out hover:border-line-strong hover:bg-bg-raised cursor-pointer",
+          "transition-colors duration-150 ease-out hover:border-line-strong hover:bg-raised cursor-pointer",
         className,
       )}
       {...rest}

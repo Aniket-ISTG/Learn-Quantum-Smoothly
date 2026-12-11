@@ -10,7 +10,8 @@ import { closeTutor, useTutorContext, useTutorDock, type TutorMode } from "@/lib
 import { useSession } from "@/lib/auth/use-session";
 import { getLiveCircuitJson, useLiveCircuit } from "@/lib/circuit-tracker";
 import { Button, IconButton } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
+import { Tabs } from "@/components/ui/tabs";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { cn } from "@/lib/ui/cn";
 import { EXPLAIN_PROMPT, TutorThread, useTutorChat } from "./tutor-thread";
@@ -220,7 +221,7 @@ export function TutorDock() {
   return (
     <aside
       ref={panelRef}
-      aria-label="AI tutor"
+      aria-label="Tutor"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.nativeEvent.isComposing) {
           e.stopPropagation();
@@ -228,12 +229,12 @@ export function TutorDock() {
         }
       }}
       className={cn(
-        "enter fixed bottom-0 right-0 z-40 flex w-full flex-col border-l border-line bg-bg-raised sm:w-[420px]",
+        "enter fixed bottom-0 right-0 z-40 flex w-full flex-col border-l border-line bg-card sm:w-[420px] ",
         noTopBar ? "top-0" : "top-12",
       )}
     >
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
-        <h2 className="text-label">AI tutor</h2>
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
+        <h2 className="text-body font-medium text-ink">Tutor</h2>
         <div className="flex items-center gap-1">
           {chat.messages.length > 0 && (
             <Button variant="ghost" size="sm" onClick={chat.clear}>
@@ -244,52 +245,50 @@ export function TutorDock() {
         </div>
       </header>
 
-      <div role="group" aria-label="Tutor mode" className="flex shrink-0 flex-wrap gap-1.5 border-b border-line px-3 py-2">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={mode === m.id}
-            onClick={() => {
-              setMode(m.id);
-              if (m.id === "explain" && !chat.loading) chat.send(EXPLAIN_PROMPT);
-              else if (m.id === "debug" || m.id === "optimize" || m.id === "recommend") {
-                if (results[m.id].status === "idle") void runResult(m.id);
-              }
-            }}
-            className={cn(
-              "h-8 rounded-sm border px-3 text-small",
-              mode === m.id
-                ? "border-accent text-fg"
-                : "border-line text-fg-muted hover:border-line-strong hover:text-fg",
-            )}
-          >
-            {m.label}
-          </button>
-        ))}
+      <div className="shrink-0 px-4">
+        <Tabs
+          ariaLabel="Tutor mode"
+          idPrefix="tutor"
+          value={mode}
+          tabs={MODES}
+          onChange={(id) => {
+            const m = id as TutorMode;
+            setMode(m);
+            if (m === "explain" && !chat.loading) chat.send(EXPLAIN_PROMPT);
+            else if (m === "debug" || m === "optimize" || m === "recommend") {
+              if (results[m].status === "idle") void runResult(m);
+            }
+          }}
+        />
       </div>
 
       {(live.hasCircuit || page.lesson || page.code) && (
-        <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-line px-3 py-2">
+        <div className="flex shrink-0 flex-col gap-1 border-b border-line px-4 py-2 font-mono text-meta tabular-nums text-ink-3">
           {live.hasCircuit && summaryInfo && (
-            <Badge tone="success">{`Circuit attached · ${summaryInfo.numWires} qubits · ${summaryInfo.totalGates} gates`}</Badge>
+            <p className="flex items-center gap-2">
+              <Icon name="circuit" />
+              {`Circuit attached · ${summaryInfo.numWires} qubits · ${summaryInfo.totalGates} gates`}
+            </p>
           )}
-          {page.lesson && <Badge tone="accent">{`Lesson · ${page.lesson.title}`}</Badge>}
+          {page.lesson && <p>{`Lesson · ${page.lesson.title}`}</p>}
           {page.code && (
-            <Badge tone="violet">
-              {`Code · ${page.code.framework}${lastRun ? (lastRun.ok ? " · last run ok" : " · last run failed") : ""}`}
-            </Badge>
+            <p>{`Code · ${page.code.framework}${lastRun ? (lastRun.ok ? " · last run ok" : " · last run failed") : ""}`}</p>
           )}
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        role="tabpanel"
+        id={`tutor-panel-${mode}`}
+        aria-labelledby={`tutor-tab-${mode}`}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
         {isResultMode ? (
           <div className="p-4">
             {needsSignIn ? (
-              <div className="flex flex-col items-start gap-2 rounded-md border border-line p-4">
-                <p className="text-small text-fg">Sign in to use this</p>
-                <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="text-small text-accent underline underline-offset-2">
+              <div className="flex flex-col items-start gap-2 rounded-lg border border-line p-4">
+                <p className="text-small text-ink">Sign in to use this</p>
+                <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="text-small text-accent-ink underline underline-offset-2">
                   Go to sign in
                 </Link>
               </div>
@@ -318,7 +317,7 @@ export function TutorDock() {
       </div>
 
       <form
-        className="flex shrink-0 flex-col gap-2 border-t border-line p-3"
+        className="flex shrink-0 flex-col gap-2 border-t border-line p-4"
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit();
@@ -340,7 +339,7 @@ export function TutorDock() {
           }}
           rows={2}
           placeholder={isResultMode ? "Add a note (optional), Enter to run" : "Ask a question"}
-          className="w-full resize-none rounded-md border border-line bg-bg p-2 text-small text-fg placeholder:text-fg-faint focus:border-accent focus:outline-none"
+          className="w-full resize-none rounded-md border border-line bg-raised p-2 text-small text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none"
         />
         <div className="flex items-center justify-end gap-2">
           {chat.loading && !isResultMode ? (

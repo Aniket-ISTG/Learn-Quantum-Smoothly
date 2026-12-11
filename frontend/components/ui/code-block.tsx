@@ -43,15 +43,15 @@ export function CodeBlock({
   }
 
   return (
-    <figure className="overflow-hidden rounded-md border border-line bg-bg-sunken">
+    <figure className="overflow-hidden rounded-lg border border-line bg-sunken">
       <figcaption className="flex h-9 items-center justify-between border-b border-line px-3">
-        <span className="text-label text-fg-muted">{title ?? language}</span>
+        <span className="text-small text-ink-2">{title ?? language}</span>
         {copy && (
           <button
             type="button"
             onClick={onCopy}
             aria-label={`Copy ${title ?? language} code`}
-            className="inline-flex h-8 items-center rounded-sm px-2 text-caption text-fg-muted hover:text-fg"
+            className="inline-flex h-8 items-center rounded-md px-2 text-meta text-ink-2 transition-colors duration-150 hover:text-ink"
           >
             {copied ? "Copied" : failed ? "Copy failed" : "Copy"}
           </button>
@@ -60,7 +60,7 @@ export function CodeBlock({
       <pre
         tabIndex={0}
         aria-label={`${title ?? language} source`}
-        className="overflow-auto p-3 font-mono text-small tabular-nums text-fg"
+        className="overflow-auto p-3 font-mono text-small tabular-nums text-ink"
         style={maxHeight ? { maxHeight } : undefined}
       >
         <code data-language={language}>{code}</code>

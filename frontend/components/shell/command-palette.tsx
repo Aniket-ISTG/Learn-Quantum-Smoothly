@@ -69,7 +69,7 @@ function PaletteBody() {
       {
         id: "act-ask",
         label: "Ask tutor",
-        icon: "sparkles",
+        icon: "message",
         run: () => {
           closePalette();
           openTutor();
@@ -119,8 +119,8 @@ function PaletteBody() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 rounded-md border border-line bg-bg-sunken px-3">
-        <Icon name="search" className="text-fg-faint" />
+      <div className="flex items-center gap-2 rounded-md border border-line bg-raised px-3">
+        <Icon name="search" className="text-ink-3" />
         <input
           ref={inputRef}
           role="combobox"
@@ -136,18 +136,18 @@ function PaletteBody() {
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="h-10 w-full bg-transparent text-body text-fg outline-none placeholder:text-fg-faint"
+          className="h-9 w-full bg-transparent text-body text-ink outline-none placeholder:text-ink-3"
         />
       </div>
-      <div id={listId} role="listbox" aria-label="Results" className="mt-3 max-h-[50dvh] overflow-y-auto">
+      <div id={listId} role="listbox" aria-label="Results" className="mt-3 max-h-[50dvh] overflow-y-auto rounded-lg bg-card">
         {flat.length === 0 && (
-          <p role="status" className="px-2 py-6 text-center text-small text-fg-muted">
+          <p role="status" className="px-2 py-6 text-center text-small text-ink-2">
             No results
           </p>
         )}
         {groups.map((g) => (
-          <div key={g.id} role="group" aria-labelledby={`${listId}-g-${g.id}`} className="mb-2">
-            <div id={`${listId}-g-${g.id}`} className="text-label px-2 py-1 text-fg-faint">
+          <div key={g.id} role="group" aria-labelledby={`${listId}-g-${g.id}`} className="mb-2 transition-opacity duration-[180ms]">
+            <div id={`${listId}-g-${g.id}`} className="px-2 py-1 text-small text-ink-2">
               {g.label}
             </div>
             {g.items.map((item) => {
@@ -161,11 +161,11 @@ function PaletteBody() {
                   onMouseMove={() => setActive(flat.indexOf(item))}
                   onClick={() => item.run()}
                   className={cn(
-                    "flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-small",
-                    selected ? "bg-bg-sunken text-fg" : "text-fg-muted",
+                    "flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-body transition-colors duration-150",
+                    selected ? "bg-accent-soft text-ink" : "text-ink-2",
                   )}
                 >
-                  <Icon name={item.icon} className={selected ? "text-accent" : undefined} />
+                  <Icon name={item.icon} className={selected ? "text-accent-ink" : undefined} />
                   <span className="truncate">{item.label}</span>
                 </div>
               );

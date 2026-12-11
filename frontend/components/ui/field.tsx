@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { cn } from "@/lib/ui/cn";
 
 const CONTROL =
-  "w-full min-h-9 rounded-sm border border-line bg-bg-sunken px-3 text-body text-fg placeholder:text-fg-faint hover:border-line-strong transition-colors duration-150 disabled:opacity-50 aria-[invalid=true]:border-danger";
+  "w-full min-h-9 rounded-md border border-line bg-raised px-3 text-body text-ink placeholder:text-ink-3 hover:border-line-strong transition-colors duration-150 disabled:opacity-50 aria-[invalid=true]:border-negative";
 
 export function Field({
   label,
@@ -20,16 +20,16 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-small font-medium text-fg">
+      <label htmlFor={htmlFor} className="text-small font-medium text-ink">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${htmlFor}-error`} role="alert" className="text-caption text-danger">
+        <p id={`${htmlFor}-error`} role="alert" className="text-meta text-negative">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${htmlFor}-hint`} className="text-caption text-fg-faint">
+        <p id={`${htmlFor}-hint`} className="text-meta text-ink-3">
           {hint}
         </p>
       ) : null}

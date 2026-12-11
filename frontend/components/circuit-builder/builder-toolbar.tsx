@@ -4,16 +4,15 @@ import { useState } from "react";
 import { MAX_QUBITS, MIN_QUBITS } from "@/lib/circuit-builder/gates";
 import type { BuilderToolbarProps, SimulationStatus } from "@/lib/circuit-builder/types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { JsonPanel } from "./json-panel";
 
-function chipFor(status: SimulationStatus, hasGates: boolean) {
-  if (status === "loading") return { text: "Simulating…", tone: "accent" as const };
-  if (status === "error") return { text: "Error", tone: "danger" as const };
-  if (status === "success") return { text: "Up to date", tone: "accent" as const };
+function statusFor(status: SimulationStatus, hasGates: boolean) {
+  if (status === "loading") return { text: "Simulating", className: "text-accent-ink" };
+  if (status === "error") return { text: "Error", className: "text-negative" };
+  if (status === "success") return { text: "Up to date", className: "text-ink-2" };
   return {
     text: hasGates ? "Up to date" : "Empty circuit",
-    tone: "neutral" as const,
+    className: "text-ink-3",
   };
 }
 
@@ -34,7 +33,7 @@ export function BuilderToolbar({
   onImport,
 }: BuilderToolbarProps) {
   const [panel, setPanel] = useState<"export" | "import" | null>(null);
-  const chip = chipFor(status, hasGates);
+  const state = statusFor(status, hasGates);
 
   const toggle = (mode: "export" | "import") => setPanel((p) => (p === mode ? null : mode));
 
@@ -61,7 +60,7 @@ export function BuilderToolbar({
           >
             −
           </Button>
-          <span className="font-mono text-small tabular-nums text-fg">
+          <span className="font-mono text-small tabular-nums text-ink">
             {qubits} {qubits === 1 ? "qubit" : "qubits"}
           </span>
           <Button
@@ -72,7 +71,7 @@ export function BuilderToolbar({
           >
             +
           </Button>
-          <span className="font-mono text-caption tabular-nums text-fg-faint">up to {MAX_QUBITS}</span>
+          <span className="font-mono text-meta tabular-nums text-ink-3">up to {MAX_QUBITS}</span>
         </div>
         {SEP}
         <Button size="sm" aria-pressed={panel === "export"} onClick={() => toggle("export")}>
@@ -81,8 +80,8 @@ export function BuilderToolbar({
         <Button size="sm" aria-pressed={panel === "import"} onClick={() => toggle("import")}>
           Import
         </Button>
-        <span role="status" className="ml-auto">
-          <Badge tone={chip.tone}>{chip.text}</Badge>
+        <span role="status" className={`ml-auto font-mono text-meta tabular-nums ${state.className}`}>
+          {state.text}
         </span>
       </div>
       {panel && (

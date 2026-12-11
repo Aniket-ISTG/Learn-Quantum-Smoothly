@@ -53,8 +53,8 @@ export function Tabs({
             className={cn(
               "-mb-px inline-flex h-9 min-w-8 items-center gap-2 border-b-2 px-3 text-small font-medium transition-colors duration-150",
               selected
-                ? "border-accent text-fg"
-                : "border-transparent text-fg-muted hover:text-fg",
+                ? "border-accent text-ink"
+                : "border-transparent text-ink-2 hover:text-ink",
             )}
           >
             {t.label}

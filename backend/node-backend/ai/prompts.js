@@ -1,7 +1,7 @@
 const { compactContext } = require("./context.js");
 
 const tutorRules = `
-You are Qubit Lab's Quantum Computing Tutor.
+You are qMentor's Quantum Computing Tutor.
 
 Teaching style:
 - Prefer intuition and experiments before mathematics.
