@@ -1,358 +1,221 @@
-# AI-Based Quantum Computing Learning Platform
+# qMentor: Learn Quantum Smoothly
 
-An interactive quantum computing learning platform designed to help beginners learn quantum computing through structured lessons, interactive simulations, coding exercises, and an AI tutor.
+qMentor is a quantum computing learning platform, built for SIH (PS4). Learners study lessons, build circuits in a visual lab, write Qiskit, PennyLane or Cirq code, take graded challenges and quizzes, and get help from an AI tutor. Instructors run classes and see class analytics.
 
 ## Features
 
-- Interactive quantum computing lessons
-- Quantum circuit playground
-- Qiskit and Qiskit Aer support
-- PennyLane support
-- Cirq support
-- Python code execution
-- Jupyter Notebook (`.ipynb`) support
-- AI quantum tutor
-- Circuit analysis and optimization
-- AI-generated learning paths
-- Docker-isolated code execution
+**Learn**
+- Structured lessons in 7 modules: foundations, superposition, entanglement, query algorithms, search, Fourier, variational
+- Quizzes per module, a spaced-review queue and practice sets
+- Skill map and concept pages
+- AI study plan built from your progress
+- Daily streaks and a learning companion
 
-## Tech Stack
+**Build and run**
+- Visual circuit builder with a statevector simulator, Bloch and probability views
+- OpenQASM import and export, and code export to Qiskit, PennyLane and Cirq
+- Code lab (Monaco editor) that runs Python in a sandbox; opens `.ipynb` files
+- Optional qBraid backends next to the local simulators, with a daily job cap
+- AI code generation and AI debugging help
 
-### Frontend
+**Challenges and grading**
+- Graded circuit challenges, including variational challenges
+- Submissions are checked on the backend
 
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
+**Collaborate and teach**
+- Classes with join codes, posts, member management and analytics (CSV export)
+- Live collaboration rooms for a shared circuit (Supabase Realtime)
+- Share links with comments
 
-### Backend
-
-- **Node.js AI & Gateway Backend (`backend/node-backend`)**:
-  - Node.js (v18+)
-  - JavaScript
-  - Native HTTP server
-  - Groq API (LLM inference)
-- **Quantum Execution Service (`backend/executor`)**:
-  - Python 3.11
-  - FastAPI & Uvicorn
-  - Docker containerization
-
-### Quantum & Execution
-
-- Qiskit
-- Qiskit Aer
-- PennyLane
-- Cirq
-- Python 3.11
-- Docker
-- Jupyter & nbconvert
-
-## Project Architecture
+## Architecture
 
 ```text
-User
-  ↓
-Next.js Frontend (port 3000)
-  ↓
-Node.js Backend (port 4000)
-  ├── AI Features (Groq API)
-  └── Code Execution Proxy (/api/run)
-        ↓
-Quantum Execution Service (port 10000 / Render Cloud)
-  ├── FastAPI (executor.py)
-  ├── Qiskit & Qiskit Aer
-  ├── PennyLane
-  └── Cirq
+Browser
+  │
+  ▼
+Next.js frontend (port 3000) ──────────► Supabase
+  │                                       ├── Auth (login, sessions)
+  │                                       ├── Postgres + RLS (progress, classes, rooms)
+  │                                       └── Realtime (collaboration rooms)
+  ▼                                        ▲
+Node backend (port 4000) ──────────────────┘ (service key, server only)
+  ├── REST API (/api/...)
+  ├── Circuit simulator, grading, content
+  ├── AI features (Groq API)
+  │
+  ▼  X-Executor-Token
+Python executor (port 10000, FastAPI)
+  ├── Sandboxed Python runs (bubblewrap when available)
+  ├── Qiskit + Aer, PennyLane, Cirq
+  └── qBraid (optional)
 ```
+
+## Tech stack
+
+| Part | Stack |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Monaco, KaTeX, `@supabase/ssr` |
+| Node backend | Node.js (no framework, native `http`), `@supabase/supabase-js`, Groq API |
+| Executor | Python 3.11, FastAPI, Uvicorn, Qiskit 2 + Aer, PennyLane, Cirq, bubblewrap, Docker |
+| Database and auth | Supabase (Postgres with row-level security, Auth, Realtime) |
 
 ## Prerequisites
 
-Install the following on your machine:
+- Node.js 20+ (22+ recommended)
+- npm
+- Python 3.11 (or Docker) for the executor
+- A Supabase project ([supabase.com](https://supabase.com)) and, optionally, the Supabase CLI
+- A Groq API key ([console.groq.com](https://console.groq.com))
+- Optional: a qBraid API key, for qBraid backends
 
-- **Node.js 18+** (recommended Node 20+)
-- **npm**
-- **Docker Desktop** (optional if using the cloud-hosted execution service)
-- **WSL 2** (if on Windows)
-- **Groq API key** (free from [console.groq.com](https://console.groq.com))
+## Setup
 
----
-
-## Installation & Setup
-
-### 1. Clone the Repository
+### 1. Clone
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/Aniket-ISTG/Learn-Quantum-Smoothly.git
 cd Learn-Quantum-Smoothly
 ```
 
-### 2. Setup Node Backend (`backend/node-backend`)
+### 2. Supabase database
 
-The Node backend handles AI tutoring, circuit analysis, and proxies code execution requests to the quantum executor.
+Apply the migrations in `supabase/migrations/` to your Supabase project, **in timestamp order**:
 
-1. Navigate to the node backend folder:
-   ```bash
-   cd backend/node-backend
-   ```
+1. `20261210120000_learning_core.sql`: profiles, lesson progress, quiz attempts, challenge submissions, classes
+2. `20261211120000_learning_v2.sql`: learner settings, review queue, practice sets, study plans, qBraid usage
+3. `20261211130000_collaboration.sql`: shares and comments, class posts, collaboration rooms
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+With the Supabase CLI:
 
-3. Create the environment configuration file `.env.local`:
-   ```bash
-   touch .env.local
-   ```
+```bash
+supabase link --project-ref <your-project-ref>
+supabase db push
+```
 
-4. Add the following variables to `backend/node-backend/.env.local`:
-   ```env
-   # Server Port
-   PORT=4000
+Or paste each file into the Supabase SQL editor, in that order. Each migration has an undo script in `supabase/rollback/`.
 
-   # Groq API Key for AI Quantum Tutor & Circuit Analysis
-   GROQ_API_KEY=your_groq_api_key_here
+In Supabase **Authentication → URL configuration**, add `http://localhost:3000/auth/callback` (and your production URL) to the redirect URLs.
 
-   # Quantum Code Execution Service URL:
-   # Option A: Cloud-hosted execution service (no local Docker needed)
-   EXECUTION_SERVICE_URL=https://quantum-executor.onrender.com
+### 3. Environment variables
 
-   # Option B: Local Docker execution service (if running backend/executor locally)
-   # EXECUTION_SERVICE_URL=http://localhost:10000
+All variables are listed in **[ENVIRONMENT.md](ENVIRONMENT.md)**. In short:
 
-   # Frontend Origin for CORS
-   FRONTEND_ORIGIN=http://localhost:3000
-   ```
+| Where | File | Main variables |
+|---|---|---|
+| Frontend | `frontend/.env.local` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_AI_BACKEND_URL` |
+| Node backend | `backend/node-backend/.env.local` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `GROQ_API_KEY`, `EXECUTION_SERVICE_URL`, `EXECUTOR_TOKEN`, `FRONTEND_ORIGIN` |
+| Executor | service environment | `EXECUTOR_TOKEN` (required), `QBRAID_API_KEY` (optional) |
+
+Both apps have a `.env.example` to copy from. Generate the executor token with `openssl rand -hex 32` and set the **same** value on the backend and the executor.
 
 > [!WARNING]
-> Never commit `.env.local` to version control.
+> Never commit `.env.local` files. `SUPABASE_SECRET_KEY`, `GROQ_API_KEY`, `EXECUTOR_TOKEN` and `QBRAID_API_KEY` are secrets: keep them on the backend or executor, never in the frontend.
 
----
-
-### 3. Setup Frontend (`frontend`)
-
-1. In a new terminal, navigate to the frontend folder:
-   ```bash
-   cd frontend
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
----
-
-### 4. Setup Quantum Execution Service (`backend/executor`)
-
-The quantum executor runs user Python code in an isolated environment with Qiskit, PennyLane, and Cirq.
-
-> [!TIP]
-> **Cloud Executor Available**: If you configured `EXECUTION_SERVICE_URL=https://quantum-executor.onrender.com` in `backend/node-backend/.env.local`, you can **skip** setting up the local executor!
-
-If you prefer to run the execution service locally:
-
-#### Option A: Run via Docker (Recommended for Isolation)
-
-1. Make sure **Docker Desktop** is running.
-2. Build the Docker image:
-   ```bash
-   cd backend/executor
-   docker build -t quantum-executor .
-   ```
-3. Run the container:
-   ```bash
-   docker run -d -p 10000:10000 --name quantum-executor quantum-executor
-   ```
-4. Verify the container is running:
-   ```bash
-   curl http://localhost:10000/health
-   # Response: {"status":"ok"}
-   ```
-
-#### Option B: Run via Local Python Environment
-
-1. Navigate to the executor directory:
-   ```bash
-   cd backend/executor
-   ```
-2. (Optional) Create and activate a virtual environment:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-3. Install Python dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Start the FastAPI server:
-   ```bash
-   uvicorn executor:app --host 0.0.0.0 --port 10000
-   ```
-
----
-
-# Running the Project
-
-To run the complete application, open separate terminals for each service:
-
-### Terminal 1: Node.js Backend
+### 4. Install dependencies
 
 ```bash
-cd backend/node-backend
-
-# Development mode (with auto-reload on file change):
-npm run dev
-
-# Or standard start:
-npm start
+cd backend/node-backend && npm install
+cd ../../frontend && npm install
 ```
 
-- **URL**: `http://localhost:4000`
-- **Verify**: Open `http://localhost:4000/health` in your browser or run:
-  ```bash
-  curl http://localhost:4000/health
-  # Response: {"status":"ok","executionServiceConfigured":true}
-  ```
+### 5. Executor
 
-### Terminal 2: Next.js Frontend
-
-```bash
-cd frontend
-npm run dev
-```
-
-- **URL**: `http://localhost:3000`
-- Open [http://localhost:3000](http://localhost:3000) in your browser to access the platform.
-
-### Terminal 3: (Optional) Local Quantum Executor
-
-*Only required if you are not using the cloud-hosted executor.*
+**Option A: Docker (recommended)**
 
 ```bash
 cd backend/executor
-# If running with Docker:
-docker start quantum-executor
-# Or run new container:
-# docker run -p 10000:10000 --name quantum-executor quantum-executor
-
-# Or if running with Python directly:
-uvicorn executor:app --host 0.0.0.0 --port 10000
+docker build -t quantum-executor .
+# with qBraid support:  docker build --build-arg WITH_QBRAID=1 -t quantum-executor .
+docker run -d -p 10000:10000 -e EXECUTOR_TOKEN=<token> --name quantum-executor quantum-executor
+curl http://localhost:10000/health
 ```
 
-- **URL**: `http://localhost:10000`
-- **Verify**: `curl http://localhost:10000/health` -> `{"status":"ok"}`
+**Option B: local Python**
 
----
-
-# Quantum Code Lab
-
-The Quantum Code Lab supports:
-
-- **Qiskit & Qiskit Aer**
-- **PennyLane**
-- **Cirq**
-- **Python Standard Library**
-- **Jupyter Notebook (`.ipynb`)**
-
-Example Qiskit Aer program:
-
-```python
-from qiskit import QuantumCircuit
-from qiskit_aer import AerSimulator
-
-qc = QuantumCircuit(2, 2)
-
-qc.h(0)
-qc.cx(0, 1)
-
-qc.measure([0, 1], [0, 1])
-
-simulator = AerSimulator()
-
-result = simulator.run(
-    qc,
-    shots=1000
-).result()
-
-print(result.get_counts())
+```bash
+cd backend/executor
+python3.11 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt                         # add requirements-qbraid.txt for qBraid
+EXECUTOR_TOKEN=<token> uvicorn executor:app --host 0.0.0.0 --port 10000
 ```
 
----
+Without bubblewrap (for example on macOS or Windows), code runs without the extra sandbox. Use Docker when you need isolation.
 
-# AI Features
+## Running
 
-- **AI Quantum Tutor**: Interactive conversational tutor to guide beginners through quantum concepts and debugging.
-- **Circuit Analysis**: Analyzes user-created quantum circuits and explains quantum state evolution, superposition, and entanglement.
-- **Circuit Optimization**: Recommends gate reductions and simplifications to optimize circuit depth and gate count.
-- **Learning Path Generation**: Generates customized study roadmaps based on user skill level and interests.
+Open one terminal per service:
 
----
+| Service | Command | URL | Health check |
+|---|---|---|---|
+| Executor | see step 5 | `http://localhost:10000` | `GET /health` → `{"status":"ok","version":...}` |
+| Node backend | `cd backend/node-backend && npm run dev` | `http://localhost:4000` | `GET /health` → `{"status":"ok","executionServiceConfigured":true}` |
+| Frontend | `cd frontend && npm run dev` | `http://localhost:3000` | open in a browser, sign up |
 
-# Docker Maintenance Commands
+Without the Supabase variables, the backend has no data store and the frontend sends every protected page (`/learn`, `/lab`, `/code`, `/dashboard`, ...) to `/login`.
 
-When running the quantum executor container locally:
+## Tests
 
-- **View running containers**:
-  ```bash
-  docker ps
-  ```
-- **View all containers (including stopped)**:
-  ```bash
-  docker ps -a
-  ```
-- **Stop executor container**:
-  ```bash
-  docker stop quantum-executor
-  ```
-- **Remove executor container**:
-  ```bash
-  docker rm quantum-executor
-  ```
-- **Rebuild image** (after changing `backend/executor/requirements.txt` or `Dockerfile`):
-  ```bash
-  cd backend/executor
-  docker build -t quantum-executor .
-  ```
+| Part | Command |
+|---|---|
+| Node backend | `cd backend/node-backend && LQS_SKIP_ENV_FILE=1 npm test` |
+| Executor | `cd backend/executor && pip install -r requirements-dev.txt && python -m pytest -q tests` (or `docker build --target test .`) |
+| Database RLS | `bash supabase/tests/run.sh` (needs Docker; uses a throwaway Postgres, never your Supabase project) |
+| Frontend | `cd frontend && npm run lint && npm run build`; unit tests: `node --test "components/**/test/*.test.mjs" "lib/**/test/*.test.mjs"` |
 
----
+## Deployment
 
-# Project Structure
+1. **Database:** apply the migrations to the production Supabase project (step 2). Add the production `/auth/callback` URL in Supabase Auth.
+2. **Executor:** deploy the Docker image (for example on Render). Set `EXECUTOR_TOKEN`, and `QBRAID_API_KEY` if used.
+3. **Node backend:** deploy `backend/node-backend` (`npm start`). Set the backend variables, `FRONTEND_ORIGIN` to the frontend URL, and `TRUST_PROXY=1` behind a proxy such as Render.
+4. **Frontend:** deploy `frontend` (for example on Vercel). Set the three `NEXT_PUBLIC_` variables. `NEXT_PUBLIC_AI_BACKEND_URL` points to the deployed backend.
+
+The `supabase/` folder itself is not deployed. Only the migrations' effect on the database matters.
+
+## Project structure
 
 ```text
 Learn-Quantum-Smoothly/
-│
+├── ENVIRONMENT.md                 # Every environment variable, with defaults
+├── supabase/
+│   ├── migrations/                # Database schema, RLS and Realtime (apply in order)
+│   ├── rollback/                  # Undo script per migration
+│   └── tests/                     # RLS tests, run.sh
 ├── backend/
-│   ├── executor/                # Python Quantum Code Execution Service
-│   │   ├── Dockerfile           # Python 3.11 + Quantum libraries container
-│   │   ├── executor.py          # FastAPI service running /execute endpoint
-│   │   ├── requirements.txt     # Qiskit, PennyLane, Cirq, FastAPI, Uvicorn
-│   │   └── .dockerignore
-│   │
-│   └── node-backend/            # Node.js AI & Gateway Backend
-│       ├── ai/                  # AI prompts, Grok/Groq integration, circuit analysis
-│       ├── .env.local           # Environment variables (PORT, GROQ_API_KEY, etc.)
-│       ├── package.json         # Node dependencies (express, cors)
-│       └── server.js            # Main HTTP API server (port 4000)
-│
-├── frontend/                    # Next.js Frontend Application
-│   ├── app/                     # Next.js App Router pages
-│   ├── components/              # React UI components (IDE, Chat, Playground)
-│   ├── public/                  # Static assets
-│   └── package.json
-│
-└── README.md
+│   ├── fixtures/                  # Shared circuit fixtures
+│   ├── executor/                  # Python execution service (FastAPI)
+│   │   ├── executor.py            # App: /health, /v1/backends, /v1/run-qasm, /v1/run-code
+│   │   ├── sandbox.py             # Sandboxed Python runs (bubblewrap, limits)
+│   │   ├── harness.py             # Wraps learner code
+│   │   ├── backends.py            # Local simulators
+│   │   ├── qbraid_adapter.py      # Optional qBraid backends
+│   │   ├── contract.py, schemas.py
+│   │   ├── tests/
+│   │   └── Dockerfile             # base → test → runtime stages
+│   └── node-backend/              # Node API server
+│       ├── server.js              # HTTP server (port 4000)
+│       ├── routes/                # ai, challenges, circuit-io, classes, codegen, companion,
+│       │                          # learning, progress, quizzes, rooms, run, social, study-plan
+│       ├── circuit/               # Gates, statevector simulator, QASM and code export
+│       ├── grading/               # Challenge, quiz and variational grading
+│       ├── content/               # Challenges, quizzes, concepts
+│       ├── ai/                    # Groq prompts: tutor, analysis, codegen, debug, study plan
+│       ├── lib/                   # Auth, router, Supabase client, stores, executor client,
+│       │   └── stores/            # metrics, streaks, review scheduling
+│       ├── scripts/               # metrics.js
+│       └── test/
+└── frontend/                      # Next.js app
+    ├── app/
+    │   ├── (app)/                 # learn, lab, lab/rooms, code, challenges, practice, plan,
+    │   │                          # skills, dashboard, classes, instructor, s/[token] (shares)
+    │   ├── login/, signup/, auth/callback/
+    │   └── layout.tsx, page.tsx   # Landing page
+    ├── components/                # circuit-builder, code, learn, lab, collab, classes,
+    │                              # instructor, dashboard, plan, skills, tutor, ui, ...
+    ├── content/lessons/           # Lesson content per module
+    ├── lib/                       # api, supabase, auth, circuit-builder, collab, notebook, ...
+    └── proxy.ts                   # Auth check and redirects for protected routes
 ```
-
----
-
-# Important Notes
-
-- The Node backend must be running on port `4000` (or the port specified in `PORT`) for the frontend to communicate with AI and code execution services.
-- The execution service URL can be configured in `backend/node-backend/.env.local`. You can either use the remote Render execution service (`https://quantum-executor.onrender.com`) or run the local Docker/FastAPI container at `http://localhost:10000`.
-- `.env.local` contains sensitive API credentials and should never be committed to Git.
-- Node.js dependencies are installed inside `backend/node-backend/` via `npm install`.
 
 ## License
 
-This project is developed as an educational quantum computing platform.
+Developed as an educational quantum computing platform for Smart India Hackathon (SIH).
