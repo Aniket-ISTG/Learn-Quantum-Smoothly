@@ -9,3 +9,7 @@ node_modules/
 CCGU-Workflow-main/
 .claude/
 .ccgu/
+
+# Python
+__pycache__/
+*.pyc
