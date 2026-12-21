@@ -20,6 +20,8 @@ ERROR_STATUS = {
 
 FRAMEWORKS = ("qiskit", "pennylane", "cirq")
 BACKEND_IDS = ("aer", "pennylane", "cirq", "qbraid")
+ENTRIES = ("build", "values")
+MAX_VALUES = 16
 
 CORE_BASIS = (
     "h", "x", "y", "z", "s", "sdg", "t", "tdg",
@@ -34,6 +36,7 @@ LIMITS = {
     "maxNotebookCells": 50,
     "maxCases": 10,
     "maxQubits": 10,
+    "maxOracleOps": 200,
 }
 
 

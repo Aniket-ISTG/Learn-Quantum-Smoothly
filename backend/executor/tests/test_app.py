@@ -463,11 +463,242 @@ class RunCodeChallengeTest(AppTestCase):
         self.assertEqual(c["caseId"], "t'q\"")
         self.assertIn("quoted", c["error"])
 
-    def test_other_frameworks_are_400(self):
-        for fw in ("cirq", "pennylane"):
+    def test_cirq_and_pennylane_are_accepted(self):
+        learners = {
+            "cirq": "import cirq\ndef build():\n    q = cirq.LineQubit.range(2)\n    return cirq.Circuit([cirq.H(q[0]), cirq.CNOT(q[0], q[1])])\n",
+            "pennylane": "import pennylane as qml\ndef build():\n    return qml.tape.QuantumScript([qml.Hadamard(0), qml.CNOT([0, 1])])\n",
+        }
+        for fw, code in learners.items():
             with self.subTest(fw=fw):
-                r = self.challenge(BELL_BUILD, [{"id": "a", "params": {}}], framework=fw)
-                self.assertError(r, 400, "INVALID_REQUEST")
+                body = self.challenge(code, [{"id": "a", "params": {}, "visible": True, "qubits": 2}], framework=fw).json()
+                self.assertTrue(body["ok"], body)
+                c = body["circuits"][0]
+                self.assertIsNone(c["error"], c)
+                self.assertIn("cx q[0],q[1]", c["qasm"])
+
+    def test_response_carries_installed_versions(self):
+        body = self.challenge(BELL_BUILD, [{"id": "a", "params": {}}]).json()
+        for name in ("qiskit", "qiskit-aer", "cirq-core", "pennylane", "numpy"):
+            self.assertRegex(body["versions"][name], r"^\d+\.\d+")
+
+    def test_two_visible_cases_are_400(self):
+        cases = [{"id": "a", "params": {}, "visible": True}, {"id": "b", "params": {}, "visible": True}]
+        self.assertError(self.challenge(BELL_BUILD, cases), 400, "INVALID_REQUEST")
+
+    def test_bad_function_name_and_entry_are_400(self):
+        base = {"code": BELL_BUILD, "framework": "qiskit", "mode": "challenge",
+                "cases": [{"id": "a", "params": {}, "visible": True}]}
+        self.assertError(self.post_code({**base, "function": "not a name"}), 400, "INVALID_REQUEST")
+        self.assertError(self.post_code({**base, "entry": "sideways"}), 400, "INVALID_REQUEST")
+
+    def test_oracle_and_qubits_reach_build(self):
+        code = (
+            "from qiskit import QuantumCircuit\n"
+            "def build(n, oracle):\n"
+            "    qc = QuantumCircuit(n + 1)\n"
+            "    qc.h(range(n))\n"
+            "    qc.compose(oracle, inplace=True)\n"
+            "    return qc\n"
+        )
+        cases = [
+            {"id": "v", "params": {"n": 2}, "visible": True, "qubits": 3, "oracle": [{"gate": "cx", "wires": [0, 2]}]},
+            {"id": "h1", "params": {"n": 2}, "qubits": 3, "oracle": [{"gate": "cx", "wires": [1, 2]}]},
+        ]
+        body = self.challenge(code, cases).json()
+        v, h1 = body["circuits"]
+        self.assertIn("cx q[0],q[2]", v["qasm"])
+        self.assertIn("cx q[1],q[2]", h1["qasm"])
+
+    def test_invalid_oracle_gate_is_400(self):
+        case = {"id": "a", "params": {}, "visible": True, "oracle": [{"gate": "ccx", "wires": [0, 1]}]}
+        self.assertError(self.challenge(BELL_BUILD, [case]), 400, "INVALID_REQUEST")
+
+    def test_values_entry(self):
+        code = "def angles(n, edges):\n    return [0.25 * n, len(edges)]\n"
+        cases = [
+            {"id": "v", "params": {"n": 4, "edges": [[0, 1], [1, 2]]}, "visible": True},
+            {"id": "h", "params": {"n": 2, "edges": [[0, 1]]}},
+        ]
+        body = self.post_code({"code": code, "framework": "qiskit", "mode": "challenge", "cases": cases,
+                               "entry": "values", "function": "angles"}).json()
+        v, h = body["circuits"]
+        self.assertEqual(v["values"], [1.0, 2.0])
+        self.assertEqual(h["values"], [0.5, 1.0])
+        self.assertIsNone(v["qasm"])
+        self.assertIsNone(h["error"])
+
+    def test_values_that_are_not_numbers_give_an_error(self):
+        code = "def angles(n):\n    return 'ab'\n"
+        body = self.post_code({"code": code, "framework": "qiskit", "mode": "challenge", "entry": "values",
+                               "function": "angles", "cases": [{"id": "v", "params": {"n": 1}, "visible": True}]}).json()
+        c = body["circuits"][0]
+        self.assertIsNone(c["values"])
+        self.assertIn("TypeError", c["error"])
+
+
+class HiddenCasesTest(AppTestCase):
+    """Hidden cases run in their own process; nothing from them reaches the visible output."""
+
+    CASES = [
+        {"id": "visible", "params": {"secret": 111}, "visible": True},
+        {"id": "hidden-1", "params": {"secret": 424242}},
+        {"id": "hidden-2", "params": {"secret": 737373}},
+    ]
+
+    def challenge(self, code, cases=None, **extra):
+        body = {"code": code, "framework": "qiskit", "mode": "challenge", "cases": cases or self.CASES, **extra}
+        r = self.post_code(body)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_printing_cases_shows_only_the_visible_case(self):
+        code = (
+            "import __main__, sys\n"
+            "print('CASES', __main__.CASES)\n"
+            "print('CASES-ERR', __main__.CASES, file=sys.stderr)\n"
+            "def build(secret):\n"
+            "    print('params', secret)\n"
+            "    raise ValueError('secret is %d' % secret)\n"
+        )
+        body = self.challenge(code)
+        blob = body["stdout"] + body["stderr"]
+        self.assertIn("111", blob)
+        self.assertIn("'visible'", blob)
+        for word in ("424242", "737373", "hidden-1", "hidden-2"):
+            self.assertNotIn(word, blob)
+        visible, h1, h2 = body["circuits"]
+        self.assertEqual(visible["error"], "ValueError: secret is 111")
+        self.assertEqual(h1["error"], "ValueError")
+        self.assertEqual(h2["error"], "ValueError")
+        self.assertNotIn("424242", json.dumps(body))
+        self.assertNotIn("737373", json.dumps(body))
+
+    def test_hidden_failure_leaves_the_visible_result_alone(self):
+        code = (
+            "from qiskit import QuantumCircuit\n"
+            "def build(secret):\n"
+            "    if secret > 1000:\n"
+            "        raise RuntimeError('boom %d' % secret)\n"
+            "    return QuantumCircuit(1)\n"
+        )
+        body = self.challenge(code)
+        self.assertTrue(body["ok"])
+        self.assertIsNone(body["error"])
+        visible, h1, h2 = body["circuits"]
+        self.assertIsNotNone(visible["qasm"])
+        self.assertEqual((h1["qasm"], h1["error"]), (None, "RuntimeError"))
+        self.assertEqual((h2["qasm"], h2["error"]), (None, "RuntimeError"))
+
+    def test_circuits_come_back_in_request_order(self):
+        cases = [
+            {"id": "h-a", "params": {"secret": 1}},
+            {"id": "v", "params": {"secret": 2}, "visible": True},
+            {"id": "h-b", "params": {"secret": 3}},
+        ]
+        code = "from qiskit import QuantumCircuit\ndef build(secret):\n    return QuantumCircuit(secret)\n"
+        body = self.challenge(code, cases)
+        self.assertEqual([c["caseId"] for c in body["circuits"]], ["h-a", "v", "h-b"])
+        self.assertEqual([c["qasm"].count("qreg q[") for c in body["circuits"]], [1, 1, 1])
+        self.assertIn("qreg q[1]", body["circuits"][0]["qasm"])
+        self.assertIn("qreg q[2]", body["circuits"][1]["qasm"])
+        self.assertIn("qreg q[3]", body["circuits"][2]["qasm"])
+
+    def test_hidden_and_visible_are_separate_processes(self):
+        seen = []
+        real = executor.run_python
+
+        def spy(*a, **kw):
+            seen.append(kw.get("rw_paths"))
+            return real(*a, **kw)
+
+        code = "from qiskit import QuantumCircuit\ndef build(secret):\n    return QuantumCircuit(1)\n"
+        with mock.patch.object(executor, "run_python", spy):
+            self.challenge(code)
+        self.assertEqual(len(seen), 2)
+        self.assertNotEqual(seen[0], seen[1])
+
+    def test_only_visible_case_means_one_process(self):
+        seen = []
+        real = executor.run_python
+
+        def spy(*a, **kw):
+            seen.append(1)
+            return real(*a, **kw)
+
+        code = "from qiskit import QuantumCircuit\ndef build(secret):\n    return QuantumCircuit(1)\n"
+        with mock.patch.object(executor, "run_python", spy):
+            self.challenge(code, self.CASES[:1])
+        self.assertEqual(len(seen), 1)
+
+    def test_hidden_process_output_is_dropped(self):
+        code = (
+            "import sys\n"
+            "def build(secret):\n"
+            "    if secret != 111:\n"
+            "        print('HIDDEN-STDOUT', secret)\n"
+            "        print('HIDDEN-STDERR', secret, file=sys.stderr)\n"
+            "    from qiskit import QuantumCircuit\n"
+            "    return QuantumCircuit(1)\n"
+        )
+        body = self.challenge(code)
+        self.assertNotIn("HIDDEN", body["stdout"] + body["stderr"])
+
+    def test_hidden_timeout_is_reported_as_timeout_only(self):
+        code = (
+            "from qiskit import QuantumCircuit\n"
+            "def build(secret):\n"
+            "    if secret != 111:\n"
+            "        while True:\n"
+            "            pass\n"
+            "    return QuantumCircuit(1)\n"
+        )
+        with mock.patch.object(executor.harness, "CASE_SECONDS", 1):
+            body = self.challenge(code)
+        self.assertTrue(body["ok"], body)
+        self.assertFalse(body["timedOut"])
+        visible, h1, h2 = body["circuits"]
+        self.assertIsNotNone(visible["qasm"])
+        for c in (h1, h2):
+            self.assertEqual(c["error"], "timeout")
+            self.assertTrue(c["timedOut"])
+            self.assertIsNone(c["qasm"])
+
+    def test_hidden_process_that_dies_reports_a_class_name_or_timeout(self):
+        code = (
+            "import os\n"
+            "from qiskit import QuantumCircuit\n"
+            "def build(secret):\n"
+            "    if secret != 111:\n"
+            "        os._exit(9)\n"
+            "    return QuantumCircuit(1)\n"
+        )
+        body = self.challenge(code)
+        _, h1, h2 = body["circuits"]
+        for c in (h1, h2):
+            self.assertRegex(c["error"], r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+    def test_hidden_process_failing_at_import_gives_the_class_name(self):
+        code = (
+            "import __main__\n"
+            "if len(__main__.CASES) > 1 or __main__.CASES[0]['id'] != 'visible':\n"
+            "    raise KeyError('424242')\n"
+            "from qiskit import QuantumCircuit\n"
+            "def build(secret):\n    return QuantumCircuit(1)\n"
+        )
+        body = self.challenge(code)
+        self.assertTrue(body["ok"], body)
+        self.assertIsNotNone(body["circuits"][0]["qasm"])
+        self.assertEqual([c["error"] for c in body["circuits"][1:]], ["KeyError", "KeyError"])
+        self.assertNotIn("424242", json.dumps(body))
+
+    def test_values_entry_hides_hidden_errors_too(self):
+        code = "def angles(secret):\n    if secret != 111:\n        raise ArithmeticError(secret)\n    return [1.0]\n"
+        body = self.challenge(code, entry="values", function="angles")
+        visible, h1, h2 = body["circuits"]
+        self.assertEqual(visible["values"], [1.0])
+        self.assertEqual(h1["error"], "ArithmeticError")
+        self.assertNotIn("424242", json.dumps(body))
+
 
     def test_cases_required_and_bounded(self):
         base = {"code": BELL_BUILD, "framework": "qiskit", "mode": "challenge"}
@@ -545,6 +776,59 @@ class CollectResultsTest(unittest.TestCase):
             self.assertIsNone(out[0]["qasm"])
             out = executor._collect_results(d, self.CASES, self.RUN_OK)
             self.assertIsNone(out[0]["qasm"])
+
+    def test_values_are_cleaned(self):
+        data = json.dumps([{"caseId": "a", "values": [1, 2.5], "error": None},
+                           {"caseId": "b", "values": [1, "x"], "error": None}])
+        a, b = self.collect(data)
+        self.assertEqual(a["values"], [1.0, 2.5])
+        self.assertIsNone(b["values"])
+        self.assertTrue(b["error"])
+
+    def test_bad_value_lists_are_dropped(self):
+        for values in ([], list(range(17)), [True], [None], [[1]], "12", 5, {"a": 1}):
+            with self.subTest(values=values):
+                out = self.collect(json.dumps([{"caseId": "a", "values": values, "error": None}]))
+                self.assertIsNone(out[0]["values"])
+                self.assertTrue(out[0]["error"])
+
+    def test_timed_out_flag_wins_over_a_result(self):
+        out = self.collect(json.dumps([{"caseId": "a", "qasm": "Q", "error": None, "timedOut": True}]))
+        self.assertEqual((out[0]["qasm"], out[0]["error"], out[0]["timedOut"]), (None, "timeout", True))
+
+    def test_hidden_errors_are_reduced_to_class_names(self):
+        data = json.dumps([{"caseId": "a", "qasm": None, "error": "ValueError: secret 5"},
+                           {"caseId": "b", "qasm": None, "error": "KeyError"}])
+        a, b = self.collect_hidden(data)
+        self.assertEqual(a["error"], "Exception")
+        self.assertEqual(b["error"], "KeyError")
+
+    def collect_hidden(self, content, run=None):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "_results.json")
+            if content is not None:
+                with open(path, "w") as f:
+                    f.write(content)
+            return executor._collect_results(path, self.CASES, run or self.RUN_OK, hidden=True)
+
+    def test_hidden_missing_results_use_timeout_or_class_name(self):
+        out = self.collect_hidden(None, run={"timed_out": True, "exit_code": None, "error": None})
+        self.assertEqual([c["error"] for c in out], ["timeout", "timeout"])
+        self.assertTrue(all(c["timedOut"] for c in out))
+        run = {"timed_out": False, "exit_code": 1, "error": {"type": "KeyError", "message": "424242", "line": 3}}
+        out = self.collect_hidden(None, run=run)
+        self.assertEqual([c["error"] for c in out], ["KeyError", "KeyError"])
+        out = self.collect_hidden(None, run={"timed_out": False, "exit_code": 152, "error": None})
+        self.assertEqual([c["error"] for c in out], ["timeout", "timeout"])
+        out = self.collect_hidden(None, run={"timed_out": False, "exit_code": 1, "error": None})
+        self.assertEqual([c["error"] for c in out], ["Exception", "Exception"])
+
+    def test_a_forged_error_type_cannot_carry_text_to_node(self):
+        run = {"timed_out": False, "exit_code": 1, "error": {"type": "bad type: secret 5", "message": "", "line": None}}
+        out = self.collect_hidden(None, run=run)
+        self.assertEqual([c["error"] for c in out], ["Exception", "Exception"])
 
 
 class SecretIsolationTest(AppTestCase):

@@ -42,6 +42,7 @@ export type Block =
       qubits: number;
       expect: Record<string, number>;
     }
+  | { kind: "figure"; id: string; circuit: QuirkCircuit; qubits: number; caption: string }
   | { kind: "code"; framework: "qiskit" | "pennylane" | "cirq"; title: string; code: string; md?: string };
 
 export interface CheckQuestion {

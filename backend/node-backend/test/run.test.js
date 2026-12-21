@@ -567,3 +567,109 @@ test("backends: slow executor is cut off at the 5 s limit path (env override) an
   assert.equal(r.body.executor.reachable, false);
   assert.ok(Date.now() - t0 < 3000);
 });
+
+// ---- b09.2 ---------------------------------------------------------------
+
+test("executor body that stalls after headers is cut off at the request timeout (b04-A4)", async (t) => {
+  const server = http.createServer((req, res) => {
+    if (req.url === "/health") { res.writeHead(200, { "Content-Type": "application/json" }); res.end('{"status":"ok"}'); return; }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.write('{"counts":'); // headers sent, body never finishes
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const app = await appFor(fastEnv(url, { EXECUTION_REQUEST_TIMEOUT_MS: "150" }));
+  t.after(async () => { await app.close(); server.closeAllConnections?.(); await new Promise((r) => server.close(r)); });
+  const t0 = Date.now();
+  const r = await app.call("POST", "/api/run", { source: { kind: "circuit", circuit: BELL } });
+  assert.equal(r.status, 504);
+  assert.equal(r.body.code, "TIMEOUT");
+  assert.ok(Date.now() - t0 < 3000);
+});
+
+test("compare: after EXECUTOR_UNAVAILABLE the remaining backends fail fast without calling the executor (b04-A5)", async (t) => {
+  let runs = 0;
+  const ex = await fakeExecutor({
+    "POST /v1/run-qasm": () => { runs++; return { status: 200, body: {} }; },
+  });
+  const exApp = await appFor(fastEnv(ex.url));
+  // Executor stub that throws EXECUTOR_UNAVAILABLE on the first call and counts every call.
+  const { HttpError, CODES } = require("../lib/http");
+  let calls = 0;
+  const executor = { runQasm: async () => { calls++; throw new HttpError(CODES.EXECUTOR_UNAVAILABLE, "down"); } };
+  const router = createRouter(routes, { authenticate: async () => ({ id: "u-x", role: "learner" }), store: null, supabase: null, executor });
+  const server = http.createServer(async (req, res) => { if (!(await router(req, res))) { res.writeHead(418); res.end(); } });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(async () => { await exApp.close(); await ex.close(); await new Promise((r) => { server.closeAllConnections?.(); server.close(r); }); });
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/api/run/compare`, {
+    method: "POST",
+    headers: { Authorization: "Bearer good", "Content-Type": "application/json" },
+    body: JSON.stringify({ source: { kind: "circuit", circuit: BELL }, backends: ["aer", "pennylane", "cirq"] }),
+  });
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(calls, 1);
+  assert.equal(runs, 0);
+  assert.deepEqual(body.results.map((r) => r.ok), [false, false, false]);
+  assert.ok(body.results.every((r) => r.error.code === "EXECUTOR_UNAVAILABLE"));
+});
+
+function memStore(limitUsed) {
+  const days = [];
+  return {
+    days,
+    async bumpQbraidUsage(day, limit) { days.push([day, limit]); return !limitUsed; },
+  };
+}
+
+test("qbraid run: cap reached is 429 QUOTA_EXCEEDED before the executor is called (b02-A4)", async (t) => {
+  const ex = await fakeExecutor({ "POST /v1/run-qasm": () => qasmOk({ backend: "qbraid" }) });
+  const store = memStore(true);
+  const app = await appFor(fastEnv(ex.url), { store });
+  t.after(async () => { await app.close(); await ex.close(); });
+  const r = await app.call("POST", "/api/run", { source: { kind: "circuit", circuit: BELL }, backend: "qbraid" });
+  assert.equal(r.status, 429);
+  assert.equal(r.body.code, "QUOTA_EXCEEDED");
+  assert.equal(ex.calls.filter((c) => c.key === "POST /v1/run-qasm").length, 0);
+  assert.match(store.days[0][0], /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(store.days[0][0], new Date().toISOString().slice(0, 10));
+  assert.equal(store.days[0][1], 50);
+});
+
+test("qbraid run: under the cap runs; QBRAID_DAILY_JOB_CAP overrides; aer never touches the store", async (t) => {
+  const ex = await fakeExecutor({ "POST /v1/run-qasm": (b) => qasmOk({ backend: b.backend }) });
+  const store = memStore(false);
+  const prev = process.env.QBRAID_DAILY_JOB_CAP;
+  process.env.QBRAID_DAILY_JOB_CAP = "7";
+  const app = await appFor(fastEnv(ex.url), { store });
+  t.after(async () => {
+    if (prev === undefined) delete process.env.QBRAID_DAILY_JOB_CAP; else process.env.QBRAID_DAILY_JOB_CAP = prev;
+    await app.close(); await ex.close();
+  });
+  const q = await app.call("POST", "/api/run", { source: { kind: "circuit", circuit: BELL }, backend: "qbraid" });
+  assert.equal(q.status, 200);
+  assert.equal(store.days.length, 1);
+  assert.equal(store.days[0][1], 7);
+  const a = await app.call("POST", "/api/run", { source: { kind: "circuit", circuit: BELL }, backend: "aer" });
+  assert.equal(a.status, 200);
+  assert.equal(store.days.length, 1);
+});
+
+test("compare: qbraid entry is cap-checked once; capped is 429; without qbraid no check", async (t) => {
+  const ex = await fakeExecutor({ "POST /v1/run-qasm": (b) => qasmOk({ backend: b.backend }) });
+  const capped = memStore(true);
+  const open = memStore(false);
+  const app1 = await appFor(fastEnv(ex.url), { store: capped });
+  const app2 = await appFor(fastEnv(ex.url), { store: open });
+  t.after(async () => { await app1.close(); await app2.close(); await ex.close(); });
+  const src = { kind: "circuit", circuit: BELL };
+  const r1 = await app1.call("POST", "/api/run/compare", { source: src, backends: ["aer", "qbraid"] });
+  assert.equal(r1.status, 429);
+  assert.equal(r1.body.code, "QUOTA_EXCEEDED");
+  assert.equal(ex.calls.filter((c) => c.key === "POST /v1/run-qasm").length, 0);
+  const r2 = await app2.call("POST", "/api/run/compare", { source: src, backends: ["aer", "qbraid"] });
+  assert.equal(r2.status, 200);
+  assert.equal(open.days.length, 1);
+  await app2.call("POST", "/api/run/compare", { source: src, backends: ["aer"] });
+  assert.equal(open.days.length, 1);
+});

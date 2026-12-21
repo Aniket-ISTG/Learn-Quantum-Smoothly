@@ -9,17 +9,25 @@ import type {
   CodeRunResult,
   CompareResponse,
   Framework,
+  QuirkCircuit,
 } from "@/lib/api/types";
 import { clearTutorContext, openTutor, publishTutorContext } from "@/lib/ai/tutor-context";
 import { takeCodeHandoff } from "@/lib/handoff";
+import { emitKetEvent } from "@/lib/ket/events";
+import { useLiveCircuit } from "@/lib/circuit-tracker";
+import { joinCells, locateLine, splitCells, type ParseResult, type ParsedNotebook } from "@/lib/notebook/ipynb";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
 import { Select, Input } from "@/components/ui/field";
 import { ResizableGroup, ResizablePanel, ResizeHandle } from "@/components/ui/resizable";
 import { BackendPicker, useBackends } from "@/components/lab/backend-picker";
 import { CodeEditor, type CodeMarker } from "./code-editor";
 import { RunOutput } from "./run-output";
 import { DebugCard } from "./debug-card";
+import { GenerateCode } from "./generate-code";
+import { NotebookBar, OpenNotebookButton } from "./notebook-bar";
+import { ShareDialog } from "@/components/share/share-dialog";
 import { TEMPLATES } from "./templates";
 
 type Mode = Framework | "qasm";
@@ -37,6 +45,18 @@ const RUNS_ON: Record<Framework, string> = {
   cirq: "Runs on cirq.Simulator",
 };
 const MODE_KEY = "lqs.code.mode";
+const RESTORE_MS = 10_000;
+
+type Notebook = Pick<ParsedNotebook, "name" | "cells" | "skipped" | "framework">;
+interface Snapshot {
+  mode: Mode;
+  text: string;
+  notebook: Notebook | null;
+}
+interface Notice {
+  message: string;
+  snapshot: Snapshot;
+}
 
 function isMode(v: unknown): v is Mode {
   return v === "qiskit" || v === "pennylane" || v === "cirq" || v === "qasm";
@@ -51,6 +71,13 @@ function loadText(mode: Mode): string {
 function saveText(mode: Mode, text: string): void {
   try {
     window.localStorage.setItem(`lqs.code.${mode}`, text);
+  } catch {
+    /* storage unavailable */
+  }
+}
+function saveMode(mode: Mode): void {
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
   } catch {
     /* storage unavailable */
   }
@@ -91,13 +118,23 @@ export function CodeWorkspace() {
   const [error, setError] = useState<ApiError | null>(null);
   const [elapsedS, setElapsedS] = useState(0);
   const [markers, setMarkers] = useState<TrackedMarker[]>([]);
+  const [notebook, setNotebook] = useState<Notebook | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [errorWhere, setErrorWhere] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const live = useLiveCircuit();
+  const circuit = live.hasCircuit && live.circuit ? (live.circuit as QuirkCircuit) : null;
   const abortRef = useRef<AbortController | null>(null);
   const textRef = useRef(text);
   const modeRef = useRef(mode);
+  const notebookRef = useRef(notebook);
   useEffect(() => {
     textRef.current = text;
     modeRef.current = mode;
-  }, [text, mode]);
+    notebookRef.current = notebook;
+  }, [text, mode, notebook]);
 
   // Restore per-mode text; a handoff from lab or lesson wins once.
   useEffect(() => {
@@ -113,7 +150,9 @@ export function CodeWorkspace() {
     if (handoff && isMode(handoff.mode)) {
       m = handoff.mode;
       t = handoff.source;
+      // Save the mode too: StrictMode runs this effect twice and the second pass finds no handoff left.
       saveText(m, t);
+      saveMode(m);
     } else {
       t = loadText(m);
     }
@@ -138,26 +177,101 @@ export function CodeWorkspace() {
     [],
   );
 
-  const changeMode = useCallback((next: Mode) => {
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), RESTORE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const clearRun = useCallback(() => {
     abortRef.current?.abort();
-    saveText(modeRef.current, textRef.current);
-    try {
-      window.localStorage.setItem(MODE_KEY, next);
-    } catch {
-      /* ignore */
-    }
-    setMode(next);
-    setText(loadText(next));
     setMarkers([]);
     setResult(null);
     setError(null);
+    setErrorWhere(null);
     setStatus("idle");
     clearTutorContext(["code"]);
   }, []);
 
+  const changeMode = useCallback(
+    (next: Mode) => {
+      // A notebook's text is not stored per mode, so leaving it keeps the text that was saved before it.
+      if (!notebookRef.current) saveText(modeRef.current, textRef.current);
+      saveMode(next);
+      setMode(next);
+      setText(loadText(next));
+      setNotebook(null);
+      setOpenError(null);
+      setNotice(null);
+      clearRun();
+    },
+    [clearRun],
+  );
+
+  const snapshot = useCallback(
+    (): Snapshot => ({ mode: modeRef.current, text: textRef.current, notebook: notebookRef.current }),
+    [],
+  );
+
+  /** Replaces the editor text. The old text stays available through Restore for 10 s. */
+  const replaceEditor = useCallback(
+    (next: { mode: Mode; text: string; notebook: Notebook | null }, message: string) => {
+      const prev = snapshot();
+      if (!prev.notebook) saveText(prev.mode, prev.text);
+      if (!next.notebook) saveText(next.mode, next.text);
+      saveMode(next.mode);
+      setMode(next.mode);
+      setText(next.text);
+      setNotebook(next.notebook);
+      setOpenError(null);
+      clearRun();
+      setNotice({ message, snapshot: prev });
+    },
+    [snapshot, clearRun],
+  );
+
+  const restore = useCallback(() => {
+    if (!notice) return;
+    const { mode: m, text: t, notebook: nb } = notice.snapshot;
+    if (!nb) saveText(m, t);
+    saveMode(m);
+    setMode(m);
+    setText(t);
+    setNotebook(nb);
+    setNotice(null);
+    clearRun();
+  }, [notice, clearRun]);
+
+  const openNotebook = useCallback(
+    (res: ParseResult) => {
+      if (!res.ok) {
+        setOpenError(res.error);
+        return;
+      }
+      const nb = res.notebook;
+      const m: Mode = nb.framework ?? (modeRef.current === "qasm" ? "qiskit" : modeRef.current);
+      replaceEditor({ mode: m, text: joinCells(nb.cells), notebook: nb }, `Opened ${nb.name}. The editor text it replaced is kept for 10 seconds.`);
+    },
+    [replaceEditor],
+  );
+
+  const exitNotebook = useCallback(() => {
+    setNotebook(null);
+    setErrorWhere(null);
+    saveText(modeRef.current, textRef.current);
+  }, []);
+
+  const insertGenerated = useCallback(
+    (code: string, fw: Framework) => {
+      setGenerateOpen(false);
+      replaceEditor({ mode: fw, text: code, notebook: null }, "Generated code is in the editor. The text it replaced is kept for 10 seconds.");
+    },
+    [replaceEditor],
+  );
+
   const onChange = useCallback((v: string) => {
     setText(v);
-    saveText(modeRef.current, v);
+    if (!notebookRef.current) saveText(modeRef.current, v);
     setMarkers((ms) => {
       const kept = ms.filter((m) => lineText(v, m.line) === m.text);
       return kept.length === ms.length ? ms : kept;
@@ -167,6 +281,8 @@ export function CodeWorkspace() {
   const reset = useCallback(() => {
     setText(TEMPLATES[modeRef.current]);
     saveText(modeRef.current, TEMPLATES[modeRef.current]);
+    setNotebook(null);
+    setErrorWhere(null);
     setMarkers([]);
   }, []);
 
@@ -185,6 +301,7 @@ export function CodeWorkspace() {
     setStatus("running");
     setElapsedS(0);
     setError(null);
+    setErrorWhere(null);
     setMarkers([]);
     let lastRun: CodeRunResult | null = null;
     const track = (line: number, message: string) =>
@@ -195,16 +312,46 @@ export function CodeWorkspace() {
         const source = { kind: "qasm" as const, qasm: src };
         const dev = backend === "qbraid" ? { deviceId } : {};
         if (compare) {
-          const ids = backends.data?.backends.filter((b) => b.available).map((b) => b.id).slice(0, 4) ?? [backend];
-          res = await api.run.compare({ source, backends: ids.length > 0 ? ids : [backend], shots: shotsN, ...dev }, ctrl.signal);
+          // Only backends that are available, and qBraid only when a device is chosen (it costs credits).
+          const usable = (id: BackendId) => id !== "qbraid" || deviceId !== "";
+          const ids = (backends.data?.backends ?? []).filter((b) => b.available && usable(b.id)).map((b) => b.id);
+          if (usable(backend) && !ids.includes(backend)) ids.unshift(backend);
+          const sent = ids.slice(0, 4);
+          const cmpDev = sent.includes("qbraid") ? { deviceId } : {};
+          res = await api.run.compare(
+            { source, backends: sent.length > 0 ? sent : ["aer"], shots: shotsN, ...cmpDev },
+            ctrl.signal,
+          );
         } else {
           res = await api.run.execute({ source, backend, shots: shotsN, ...dev }, ctrl.signal);
         }
       } else {
-        res = await api.run.execute({ source: { kind: "python", framework: m, code: src } }, ctrl.signal);
-        if (res.kind === "python" || res.kind === "notebook") {
+        const nb = notebookRef.current;
+        const source = nb
+          ? { kind: "notebook" as const, framework: m, cells: splitCells(src) }
+          : { kind: "python" as const, framework: m, code: src };
+        res = await api.run.execute({ source }, ctrl.signal);
+        if ("stdout" in res) {
           lastRun = res;
-          if (res.error?.line) track(res.error.line, `${res.error.type}: ${res.error.message}`);
+          const err = res.error;
+          let where: string | null = null;
+          let line: number | null = null;
+          if (err?.line) {
+            if (res.kind === "notebook") {
+              const loc = locateLine(src, res.cellOffsets, err.line);
+              if (loc) {
+                where = `cell ${loc.cell}, line ${loc.cellLine}`;
+                line = loc.editorLine;
+                track(loc.editorLine, `${err.type}: ${err.message} (${where})`);
+              }
+            } else {
+              line = err.line;
+              track(err.line, `${err.type}: ${err.message}`);
+            }
+          }
+          if (ctrl.signal.aborted) return;
+          setErrorWhere(where);
+          if (!res.ok) emitKetEvent({ type: "code-run-failed", framework: m, errorType: err?.type ?? null, line });
         }
       }
       if (ctrl.signal.aborted) return;
@@ -218,7 +365,7 @@ export function CodeWorkspace() {
       setError(err);
       setResult(null);
       setStatus("error");
-      if (err.line) track(err.line, err.message);
+      if (err.line && !notebookRef.current) track(err.line, err.message);
     } finally {
       if (abortRef.current === ctrl) abortRef.current = null;
     }
@@ -273,7 +420,21 @@ export function CodeWorkspace() {
         ) : (
           <Badge>{RUNS_ON[mode]}</Badge>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" icon="code" onClick={() => setGenerateOpen(true)}>
+            Generate
+          </Button>
+          <OpenNotebookButton onOpen={openNotebook} disabled={status === "running"} />
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="share"
+            disabled={mode === "qasm" || text.trim() === ""}
+            title={mode === "qasm" ? "Sharing works for Qiskit, PennyLane and Cirq code" : undefined}
+            onClick={() => setShareOpen(true)}
+          >
+            Share
+          </Button>
           <Button variant="secondary" size="sm" icon="undo" onClick={reset}>
             Reset template
           </Button>
@@ -301,24 +462,64 @@ export function CodeWorkspace() {
           </Button>
         </div>
       </div>
+      <NotebookBar
+        notebook={notebook}
+        cellCount={notebook ? splitCells(text).length : undefined}
+        openError={openError}
+        onExit={exitNotebook}
+        onDismissError={() => setOpenError(null)}
+      />
+      {notice && (
+        <div role="status" className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-accent-soft px-3 py-1">
+          <p className="text-small text-ink">{notice.message}</p>
+          <Button variant="ghost" size="sm" icon="undo" onClick={restore}>
+            Restore
+          </Button>
+          <Button variant="ghost" size="sm" icon="x" aria-label="Dismiss" onClick={() => setNotice(null)} />
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-hidden">
         <ResizableGroup key={orientation} id="code-main" orientation={orientation} className="h-full min-h-0 overflow-hidden">
           <ResizablePanel id="code-editor" defaultSize={60} minSize={25} className="min-h-0">
-            <CodeEditor
-              value={text}
-              onChange={onChange}
-              language={mode === "qasm" ? "plaintext" : "python"}
-              onRun={run}
-              markers={markers}
-              ariaLabel={`${MODES.find((m) => m.id === mode)?.label ?? "Code"} editor`}
-            />
+            <div className="h-full min-h-0" data-ket-avoid>
+              <CodeEditor
+                value={text}
+                onChange={onChange}
+                language={mode === "qasm" ? "plaintext" : "python"}
+                onRun={run}
+                markers={markers}
+                ariaLabel={`${notebook ? "Notebook" : (MODES.find((m) => m.id === mode)?.label ?? "Code")} editor`}
+              />
+            </div>
           </ResizablePanel>
           <ResizeHandle label="Resize editor and output" />
           <ResizablePanel id="code-output" defaultSize={40} minSize={20} className="min-h-0">
-            <RunOutput status={status} result={result} error={error} elapsedS={elapsedS} debug={debug} />
+            <RunOutput status={status} result={result} error={error} elapsedS={elapsedS} debug={debug} errorWhere={errorWhere} />
           </ResizablePanel>
         </ResizableGroup>
       </div>
+      <Dialog
+        open={generateOpen}
+        onClose={() => setGenerateOpen(false)}
+        size="lg"
+        title="Generate code"
+        description="Describe a task or start from your circuit. Nothing changes in the editor until you insert the code."
+      >
+        <GenerateCode
+          framework={mode === "qasm" ? "qiskit" : mode}
+          circuit={circuit}
+          useLabel="Insert into editor"
+          onUse={insertGenerated}
+        />
+      </Dialog>
+      {mode !== "qasm" && (
+        <ShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          payload={{ kind: "code", framework: mode, code: text }}
+          defaultTitle={notebook?.name.replace(/\.ipynb$/i, "")}
+        />
+      )}
     </div>
   );
 }

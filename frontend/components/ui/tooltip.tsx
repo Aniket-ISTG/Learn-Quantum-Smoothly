@@ -23,7 +23,11 @@ export function Tooltip({
   const id = useId();
   return (
     <span className="group/tip relative inline-flex">
-      {cloneElement(children, { "aria-describedby": id })}
+      {cloneElement(children, {
+        "aria-describedby": children.props["aria-describedby"]
+          ? `${children.props["aria-describedby"]} ${id}`
+          : id,
+      })}
       <span
         id={id}
         role="tooltip"

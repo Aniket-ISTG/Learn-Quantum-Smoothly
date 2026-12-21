@@ -5,6 +5,7 @@ const { createRouter } = require("../lib/router");
 const { createMemoryStore } = require("../lib/store-memory");
 const progressRoutes = require("../routes/progress").routes;
 const classRoutes = require("../routes/classes").routes;
+const { summarizeClass } = require("../lib/analytics");
 
 const TOKENS = {
   tok_a: { id: "u-ann", email: "ann@example.com", displayName: "Ann", role: "learner" },
@@ -292,4 +293,36 @@ test("rate limit: join is 10 per minute", async (t) => {
   assert.equal(last.status, 429);
   assert.equal(last.body.code, "RATE_LIMITED");
   assert.ok(last.body.retryAfterS >= 1);
+});
+
+test("class analytics: 150 members use one batched store call and match per-member rows", async (t) => {
+  const s = await setup();
+  t.after(s.close);
+  const c = await classWithMembers(s);
+  const real = await s.store.getClass(c.id);
+  const members = Array.from({ length: 150 }, (_, i) => ({ ...real.members[i % 2] }));
+  const expectedRows = new Map();
+  for (const m of real.members) {
+    expectedRows.set(m.userId, {
+      lessons: await s.store.listLessonProgress(m.userId),
+      quizAttempts: await s.store.listQuizAttempts(m.userId),
+      submissions: await s.store.listSubmissions(m.userId),
+    });
+  }
+  const calls = { batch: 0, single: 0 };
+  s.store.getClass = async () => ({ class: real.class, members });
+  for (const name of ["listLessonProgress", "listQuizAttempts", "listSubmissions"]) {
+    s.store[name] = async () => { calls.single++; return []; };
+  }
+  s.store.listActivityForUsers = async (ids) => {
+    calls.batch++;
+    assert.equal(ids.length, 150);
+    return expectedRows;
+  };
+  const r = await s.call("GET", `/api/classes/${c.id}/analytics`, "tok_i1");
+  assert.equal(r.status, 200);
+  assert.equal(calls.batch, 1);
+  assert.equal(calls.single, 0);
+  const summary = { id: real.class.id, name: real.class.name, role: "owner", joinCode: real.class.joinCode, memberCount: 150, createdAt: real.class.createdAt };
+  assert.deepEqual(r.body, JSON.parse(JSON.stringify(summarizeClass(summary, members, expectedRows))));
 });

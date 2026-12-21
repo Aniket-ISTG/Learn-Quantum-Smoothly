@@ -9,9 +9,9 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Wordmark } from "@/components/ui/wordmark";
 import { useMe } from "@/lib/api/use-resource";
-import { toggleTutor, useTutorDock } from "@/lib/ai/tutor-context";
 import { openPalette } from "@/lib/shell/palette-store";
 import { cn } from "@/lib/ui/cn";
+import { KetLauncher } from "@/components/ket/ket-launcher";
 import { NAV } from "./nav";
 import { UserMenu } from "./user-menu";
 
@@ -22,7 +22,6 @@ function isActive(pathname: string, href: string): boolean {
 export function TopBar() {
   const pathname = usePathname() ?? "";
   const { role } = useMe();
-  const dock = useTutorDock();
   const [menuOpen, setMenuOpen] = useState(false);
   const items = NAV.filter((n) => !n.instructorOnly || role === "instructor");
 
@@ -69,13 +68,7 @@ export function TopBar() {
           <Kbd>⌘K</Kbd>
         </Button>
         <IconButton icon="search" label="Open command palette" size="sm" className="sm:hidden" onClick={openPalette} />
-        <IconButton
-          icon="message"
-          label="Tutor"
-          size="sm"
-          active={dock.open}
-          onClick={toggleTutor}
-        />
+        <KetLauncher />
         <UserMenu />
       </div>
       <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation" size="sm">

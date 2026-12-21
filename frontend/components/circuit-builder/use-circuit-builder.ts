@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import type { Dispatch, KeyboardEvent } from "react";
 import { setLiveCircuit } from "@/lib/circuit-tracker";
 import { GATES, MAX_QUBITS } from "@/lib/circuit-builder/gates";
+import type { CollabBinding } from "@/lib/collab/types";
 import { fromQuirkJson, toQuirkJson, toQuirkJsonText } from "@/lib/circuit-builder/quirk-json";
 import {
   builderReducer,
@@ -11,7 +12,6 @@ import {
   canUndo,
   emptyCircuit,
   gateAt,
-  hasGates,
   initialBuilderState,
   isTrivial,
 } from "@/lib/circuit-builder/state";
@@ -40,6 +40,8 @@ export interface UseCircuitBuilderOptions {
   minQubits?: number;
   trackLive?: boolean;
   onChange?: (c: QuirkCircuit) => void;
+  /** Room mode: the binding owns history; local changes are committed to it. */
+  collab?: CollabBinding | null;
 }
 
 export interface UseCircuitBuilderResult {
@@ -79,11 +81,15 @@ function init(args: { initialCircuit?: QuirkCircuit | string; minQubits?: number
 }
 
 export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircuitBuilderResult {
-  const { initialCircuit, minQubits, trackLive = true, onChange } = opts;
+  const { initialCircuit, minQubits, trackLive = true, onChange, collab = null } = opts;
   const [state, dispatch] = useReducer(builderReducer, { initialCircuit, minQubits }, init);
   const [announcement, setAnnouncement] = useState("");
   const present = state.history.present;
   const { selected, armed } = state;
+  const collabRef = useRef(collab);
+  const syncedRef = useRef(present);
+  const skipRevisionRef = useRef<number | null>(null);
+  const inRoom = collab !== null;
 
   const request = useMemo<SimulateRequest | null>(
     () => (isTrivial(present) ? null : { circuit: toQuirkJson(present), qubits: present.qubits }),
@@ -103,6 +109,51 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
     if (trackLive) setLiveCircuit(toQuirkJsonText(present));
     onChangeRef.current?.(toQuirkJson(present));
   }, [present, trackLive]);
+
+  useEffect(() => {
+    collabRef.current = collab;
+  });
+
+  useEffect(
+    () => () => {
+      if (trackLive) setLiveCircuit(null);
+    },
+    [trackLive],
+  );
+
+  // Local change in room mode: hand the new state to the binding.
+  useEffect(() => {
+    const binding = collabRef.current;
+    if (!binding || present === syncedRef.current) return;
+    syncedRef.current = present;
+    skipRevisionRef.current = binding.revision;
+    binding.commit(present);
+  }, [present, inRoom]);
+
+  // New revision from the binding: show it when it differs from what is on screen.
+  const revision = collab?.revision;
+  useEffect(() => {
+    const binding = collabRef.current;
+    if (!binding) return;
+    if (skipRevisionRef.current === binding.revision) {
+      skipRevisionRef.current = null;
+      return;
+    }
+    if (JSON.stringify(binding.circuit) === JSON.stringify(syncedRef.current)) return;
+    syncedRef.current = binding.circuit;
+    dispatch({ type: "load", circuit: binding.circuit });
+  }, [revision, inRoom]);
+
+  useEffect(() => {
+    collabRef.current?.setSelection(selected);
+  }, [selected, inRoom]);
+
+  const undo = () => (collabRef.current ? collabRef.current.undo() : dispatch({ type: "undo" }));
+  const redo = () => (collabRef.current ? collabRef.current.redo() : dispatch({ type: "redo" }));
+  const atMinQubits = present.qubits <= Math.max(1, Math.trunc(minQubits ?? 0));
+  const setSpan = (at: CellRef, span: number) => {
+    if (Number.isFinite(span)) dispatch({ type: "setSpan", at, span });
+  };
 
   const placeAt = (gate: GateKey, at: CellRef) => {
     const def = GATES[gate];
@@ -179,13 +230,13 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
     const k = e.key.toLowerCase();
     if (k === "z" && e.shiftKey) {
       e.preventDefault();
-      dispatch({ type: "redo" });
+      redo();
     } else if (k === "z") {
       e.preventDefault();
-      dispatch({ type: "undo" });
+      undo();
     } else if (k === "y") {
       e.preventDefault();
-      dispatch({ type: "redo" });
+      redo();
     }
   };
 
@@ -223,7 +274,7 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
       errorCell,
       onCellActivate,
       onCellDelete: removeAt,
-      onCellResize: (at: CellRef, span: number) => dispatch({ type: "setSpan", at, span }),
+      onCellResize: setSpan,
       onCycleInit: (wire: number) => dispatch({ type: "cycleInit", wire }),
       onEscape,
     },
@@ -231,7 +282,7 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
       selection,
       qubits: present.qubits,
       onArgChange: (arg) => selection && dispatch({ type: "setArg", at: selection.at, arg }),
-      onSpanChange: (span) => selection && dispatch({ type: "setSpan", at: selection.at, span }),
+      onSpanChange: (span) => selection && setSpan(selection.at, span),
       onMove: () => {
         if (!selection) return;
         dispatch({ type: "arm", item: { kind: "cell", from: selection.at } });
@@ -240,20 +291,22 @@ export function useCircuitBuilder(opts: UseCircuitBuilderOptions = {}): UseCircu
       onDelete: () => selection && removeAt(selection.at),
     },
     toolbarProps: {
-      canUndo: canUndo(state),
-      canRedo: canRedo(state),
+      canUndo: collab ? collab.canUndo : canUndo(state),
+      canRedo: collab ? collab.canRedo : canRedo(state),
       qubits: present.qubits,
-      hasGates: hasGates(present),
+      hasGates: !isTrivial(present),
       status: view.status,
       exportText,
-      onUndo: () => dispatch({ type: "undo" }),
-      onRedo: () => dispatch({ type: "redo" }),
+      onUndo: undo,
+      onRedo: redo,
       onClear: () => {
         dispatch({ type: "clear" });
         setAnnouncement("Circuit cleared");
       },
       onAddQubit: () => dispatch({ type: "addQubit" }),
-      onRemoveQubit: () => dispatch({ type: "removeQubit" }),
+      onRemoveQubit: () => {
+        if (!atMinQubits) dispatch({ type: "removeQubit" });
+      },
       onImport: load,
     },
     resultsProps: { view, isEmpty: request === null, qubits: present.qubits },

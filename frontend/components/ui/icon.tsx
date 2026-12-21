@@ -5,7 +5,8 @@ export type IconName =
   | "chevron-down" | "search" | "sparkles" | "message" | "code" | "circuit" | "book" | "trophy" | "chart"
   | "users" | "log-out" | "copy" | "download" | "upload" | "undo" | "redo" | "trash" | "menu"
   | "panel-left" | "panel-right" | "panel-bottom" | "alert" | "info" | "external" | "command"
-  | "bolt" | "refresh" | "flask" | "grip" | "send";
+  | "bolt" | "refresh" | "flask" | "grip" | "send"
+  | "share" | "link" | "image" | "comment" | "calendar" | "target" | "map" | "moon" | "file";
 
 const PATHS: Record<IconName, ReactNode> = {
   play: <path d="M7 5l12 7-12 7z" />,
@@ -46,6 +47,15 @@ const PATHS: Record<IconName, ReactNode> = {
   flask: <path d="M9.5 4h5M10 4v5.5L5 18.5A1.5 1.5 0 006.3 20.7h11.4A1.5 1.5 0 0019 18.5l-5-9V4M7.5 15h9" />,
   grip: (<><circle cx="9" cy="6" r=".5" /><circle cx="15" cy="6" r=".5" /><circle cx="9" cy="12" r=".5" /><circle cx="15" cy="12" r=".5" /><circle cx="9" cy="18" r=".5" /><circle cx="15" cy="18" r=".5" /></>),
   send: <path d="M20.5 3.5L10 14M20.5 3.5L14 20.5l-4-6.5-6.5-4z" />,
+  share: (<><circle cx="6.5" cy="12" r="2.5" /><circle cx="17.5" cy="6" r="2.5" /><circle cx="17.5" cy="18" r="2.5" /><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6" /></>),
+  link: <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />,
+  image: (<><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M20 16l-4.5-4.5L7 19" /></>),
+  comment: <path d="M5.5 5h13A1.5 1.5 0 0120 6.5v9a1.5 1.5 0 01-1.5 1.5H9l-4 3v-3h0A1.5 1.5 0 014 15.5v-9A1.5 1.5 0 015.5 5zM8 10h8M8 13h5" />,
+  calendar: (<><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></>),
+  target: (<><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r=".5" /></>),
+  map: <path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" />,
+  moon: <path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z" />,
+  file: <path d="M6.5 3.5H14l4.5 4.5v11A1.5 1.5 0 0117 20.5H6.5A1.5 1.5 0 015 19V5a1.5 1.5 0 011.5-1.5zM14 3.5V8h4.5M8.5 13h7M8.5 16.5h5" />,
 };
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {

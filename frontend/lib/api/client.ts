@@ -55,15 +55,16 @@ export function setTokenProvider(fn: () => Promise<string | null>): void {
 }
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
-  auth?: boolean;
+  /** `"optional"` sends the bearer when a token exists and never throws. */
+  auth?: boolean | "optional";
   timeoutMs?: number;
   signal?: AbortSignal;
 }
 
-/** Bearer header for auth routes; throws ApiError 401 without a token. */
-export async function authHeaders(auth: boolean): Promise<Record<string, string>> {
+/** Bearer header for auth routes; throws ApiError 401 without a token unless auth is "optional". */
+export async function authHeaders(auth: boolean | "optional"): Promise<Record<string, string>> {
   if (!auth) return {};
   let token: string | null = null;
   try {
@@ -72,6 +73,7 @@ export async function authHeaders(auth: boolean): Promise<Record<string, string>
     token = null;
   }
   if (!token) {
+    if (auth === "optional") return {};
     throw new ApiError({
       kind: "http",
       message: "Sign in to continue.",
@@ -137,7 +139,22 @@ export const TIMEOUT_ERROR = (): ApiError =>
   });
 
 /** Routes that need the backend's saved-data store (Supabase service key + migration). */
-const DATA_PATHS = [/^\/api\/me$/, /^\/api\/progress(\/|$)/, /^\/api\/analytics(\/|$)/, /^\/api\/classes(\/|$)/];
+const DATA_PATHS = [
+  /^\/api\/me$/,
+  /^\/api\/me\//,
+  /^\/api\/progress(\/|$)/,
+  /^\/api\/analytics(\/|$)/,
+  /^\/api\/classes(\/|$)/,
+  /^\/api\/companion(\/|$)/,
+  /^\/api\/skill-map(\/|$)/,
+  /^\/api\/reviews(\/|$)/,
+  /^\/api\/practice(\/|$)/,
+  /^\/api\/study-plan(\/|$)/,
+  /^\/api\/ai\/study-plan(\/|$)/,
+  /^\/api\/shares(\/|$)/,
+  /^\/api\/comments(\/|$)/,
+  /^\/api\/rooms(\/|$)/,
+];
 
 let dataCheck: Promise<boolean> | null = null;
 
@@ -283,6 +300,8 @@ export function errorMessage(e: unknown): string {
       return "The quantum executor is waking up or offline. Retry in a minute.";
     case "DATA_NOT_CONFIGURED":
       return "Saved data is not set up on this server.";
+    case "AUTH_UNAVAILABLE":
+      return "Sign-in check is unavailable. You are still signed in; retry in a moment.";
     default:
       if (e.kind === "http" && e.status >= 500) return "Something went wrong on our side. Try again.";
       return e.message || "Something went wrong.";

@@ -429,7 +429,7 @@ export const LESSONS: Lesson[] = [
         kind: "callout",
         tone: "insight",
         title: "Why T matters",
-        md: String.raw`Clifford gates, such as H, S and CNOT, can be simulated efficiently on a classical computer. Adding the single T gate makes the gate set universal, which means any quantum computation can be approximated to any accuracy. That makes T the gate that supplies the quantum advantage, and the one hardware must implement most carefully.`,
+        md: String.raw`Circuits made only of Clifford gates, such as H, S and CNOT, can be simulated efficiently on a classical computer, so they cannot give a speed-up on their own. Adding the single T gate makes the gate set universal, which means any quantum computation can be approximated to any accuracy. T is not "the source of quantum advantage" by itself, but it is the gate that completes the set, and on fault-tolerant hardware it is the costly one, so machines spend most of their resources on T gates.`,
       },
       {
         kind: "text",

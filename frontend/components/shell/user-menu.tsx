@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { useMe } from "@/lib/api/use-resource";
 import { useSession } from "@/lib/auth/use-session";
 
@@ -10,9 +11,37 @@ export function UserMenu() {
   const session = useSession();
   const { role } = useMe();
   const router = useRouter();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const items = () =>
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
+
+  function onMenuKey(e: React.KeyboardEvent) {
+    const list = items();
+    if (list.length === 0) return;
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    let next = -1;
+    if (e.key === "ArrowDown") next = (i + 1) % list.length;
+    else if (e.key === "ArrowUp") next = (i - 1 + list.length) % list.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = list.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    list[next].focus();
+  }
+
+  function onBlurCapture(e: React.FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && !wrapRef.current?.contains(to)) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (open) items()[0]?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,12 +78,17 @@ export function UserMenu() {
 
   async function onSignOut() {
     setOpen(false);
-    await session.signOut();
+    try {
+      await session.signOut();
+    } catch {
+      toast({ title: "Could not sign out", description: "Check your connection and try again.", tone: "error" });
+      return;
+    }
     router.replace("/");
   }
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative" onBlur={onBlurCapture}>
       <button
         ref={triggerRef}
         type="button"
@@ -68,7 +102,9 @@ export function UserMenu() {
       </button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
+          onKeyDown={onMenuKey}
           className="enter absolute right-0 top-10 z-50 w-64 rounded-lg border border-line bg-card p-2 shadow-float"
         >
           <div className="px-2 py-1">

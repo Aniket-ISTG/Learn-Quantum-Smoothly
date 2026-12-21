@@ -5,8 +5,9 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/client";
 import { useResource } from "@/lib/api/use-resource";
-import type { ChallengeSummary } from "@/lib/api/types";
+import type { ChallengeSummaryV4, CheckTypeV4, Framework } from "@/lib/api/types";
 import { MODULES, moduleById } from "@/content/curriculum";
+import { ConceptChips } from "@/components/concepts/concept-chips";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
@@ -14,7 +15,7 @@ import { Icon } from "@/components/ui/icon";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { Tabs } from "@/components/ui/tabs";
 
-type Difficulty = "all" | ChallengeSummary["difficulty"];
+type Difficulty = "all" | ChallengeSummaryV4["difficulty"];
 
 const DIFFICULTY_TABS: { id: Difficulty; label: string }[] = [
   { id: "all", label: "All" },
@@ -23,10 +24,31 @@ const DIFFICULTY_TABS: { id: Difficulty; label: string }[] = [
   { id: "stretch", label: "stretch" },
 ];
 
+const CHECK_LABEL: Record<CheckTypeV4, string> = {
+  state: "Final state",
+  unitary: "Unitary",
+  distribution: "Distribution",
+  outcome: "Measured outcome",
+  expected_cut: "Best-cut share",
+  energy: "Ground-state energy",
+};
+
+const FRAMEWORK_ORDER: { id: Framework; label: string }[] = [
+  { id: "qiskit", label: "Qiskit" },
+  { id: "cirq", label: "Cirq" },
+  { id: "pennylane", label: "PennyLane" },
+];
+
+function frameworkLine(frameworks: Framework[]): string {
+  return FRAMEWORK_ORDER.filter((f) => frameworks.includes(f.id))
+    .map((f) => f.label)
+    .join(" · ");
+}
+
 export function ChallengeList() {
   const [moduleId, setModuleId] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("all");
-  const res = useResource("challenges:list", () => api.challenges.list(), {
+  const res = useResource("challenges:list", () => api.challengesV4.list(), {
     isEmpty: (d) => d.challenges.length === 0,
   });
 
@@ -128,13 +150,14 @@ export function ChallengeList() {
                 <th scope="col" className="h-9 px-4 font-normal">Challenge</th>
                 <th scope="col" className="h-9 px-4 font-normal">Difficulty</th>
                 <th scope="col" className="h-9 px-4 text-right font-normal">Qubits</th>
+                <th scope="col" className="h-9 px-4 font-normal">Frameworks</th>
                 <th scope="col" className="h-9 px-4 font-normal">Check</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((c) => (
                 <tr key={c.id} className="border-t border-line first:border-t-0 transition-colors duration-150 hover:bg-raised">
-                  <td className="h-12 px-4">
+                  <td className="px-4 py-2">
                     <Link
                       href={`/challenges/${encodeURIComponent(c.id)}`}
                       className="block rounded-sm text-body font-medium text-ink focus-visible:outline-2 focus-visible:outline-accent"
@@ -142,13 +165,15 @@ export function ChallengeList() {
                       {c.title}
                     </Link>
                     <span className="block text-small text-ink-2">{moduleById(c.moduleId)?.title ?? c.moduleId}</span>
+                    <ConceptChips ids={c.concepts} max={3} className="mt-1" />
                   </td>
                   <td className="px-4">
                     <Badge>{c.difficulty}</Badge>
                   </td>
                   <td className="px-4 text-right font-mono text-meta tabular-nums text-ink-2">{c.qubits}</td>
+                  <td className="px-4 text-small text-ink-2">{frameworkLine(c.frameworks)}</td>
                   <td className="px-4">
-                    <Badge>{c.checkType}</Badge>
+                    <Badge>{CHECK_LABEL[c.checkType]}</Badge>
                   </td>
                 </tr>
               ))}

@@ -3,6 +3,7 @@
 import type { Complex } from "@/lib/circuit-builder/types";
 import { cn } from "@/lib/ui/cn";
 import { formatProb } from "./results-diff";
+import { phaseColor } from "./phase-color";
 
 const EPS = 1e-9;
 const MAX_ROWS = 64;
@@ -44,7 +45,6 @@ export function AmplitudeTable({
           <tbody>
             {rows.map(({ a, i, mag }) => {
               const phase = (Math.atan2(a[1], a[0]) * 180) / Math.PI;
-              const hue = Math.round(((phase % 360) + 360) % 360);
               const phaseText = `${phase.toFixed(1).replace("-", "−")}°`;
               return (
                 <tr
@@ -62,7 +62,7 @@ export function AmplitudeTable({
                       <span
                         aria-hidden="true"
                         className="size-3 shrink-0 rounded-sm"
-                        style={{ backgroundColor: `hsl(${hue} 65% 45%)` }}
+                        style={{ backgroundColor: phaseColor(phase) }}
                       />
                       <span className="text-ink-2">{phaseText}</span>
                     </span>

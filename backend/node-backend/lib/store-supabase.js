@@ -26,6 +26,19 @@ const toProgress = (r) => ({
   updatedAt: r.updated_at,
 });
 
+const toAttempt = (r) => ({
+  id: r.id, userId: r.user_id, quizId: r.quiz_id, moduleId: r.module_id, score: Number(r.score),
+  correct: r.correct, total: r.total, createdAt: r.created_at,
+});
+
+const toSubmission = (r) => ({
+  id: r.id, userId: r.user_id, challengeId: r.challenge_id, moduleId: r.module_id, kind: r.kind,
+  passed: r.passed, score: Number(r.score), cases: r.cases, graderVersion: r.grader_version, createdAt: r.created_at,
+});
+
+const ACTIVITY_CHUNK = 100;
+const ACTIVITY_PAGE = 1000; // PostgREST default max-rows
+
 /**
  * @param {any} client supabase-js client
  * @param {{log?: (...a: any[]) => void}} [opts]
@@ -68,20 +81,10 @@ function createSupabaseStore(client, opts = {}) {
     },
 
     async upsertLessonProgress(userId, lessonId, status, timeSpentS) {
-      const prev = check(
-        await client.from("lesson_progress").select("status, time_spent_s, completed_at").eq("user_id", userId).eq("lesson_id", lessonId).maybeSingle(),
-        "lesson select",
+      const out = check(
+        await client.rpc("record_lesson_progress", { p_user: userId, p_lesson: lessonId, p_status: status, p_time: timeSpentS || 0 }),
+        "record_lesson_progress",
       );
-      const finalStatus = prev && prev.status === "completed" ? "completed" : status;
-      const row = {
-        user_id: userId,
-        lesson_id: lessonId,
-        module_id: lessonId.split("/")[0],
-        status: finalStatus,
-        time_spent_s: (prev ? prev.time_spent_s : 0) + (timeSpentS || 0),
-        completed_at: prev && prev.completed_at ? prev.completed_at : finalStatus === "completed" ? new Date().toISOString() : null,
-      };
-      const out = check(await client.from("lesson_progress").upsert(row, { onConflict: "user_id,lesson_id" }).select("*").maybeSingle(), "lesson upsert");
       return toProgress(out);
     },
 
@@ -103,10 +106,7 @@ function createSupabaseStore(client, opts = {}) {
 
     async listQuizAttempts(userId) {
       const rows = check(await client.from("quiz_attempts").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(1000), "listQuizAttempts") || [];
-      return rows.map((r) => ({
-        id: r.id, userId: r.user_id, quizId: r.quiz_id, moduleId: r.module_id, score: Number(r.score),
-        correct: r.correct, total: r.total, createdAt: r.created_at,
-      }));
+      return rows.map(toAttempt);
     },
 
     async insertSubmission(row) {
@@ -130,10 +130,7 @@ function createSupabaseStore(client, opts = {}) {
 
     async listSubmissions(userId) {
       const rows = check(await client.from("challenge_submissions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(1000), "listSubmissions") || [];
-      return rows.map((r) => ({
-        id: r.id, userId: r.user_id, challengeId: r.challenge_id, moduleId: r.module_id, kind: r.kind,
-        passed: r.passed, score: Number(r.score), cases: r.cases, graderVersion: r.grader_version, createdAt: r.created_at,
-      }));
+      return rows.map(toSubmission);
     },
 
     async createClass(userId, name) {
@@ -185,6 +182,35 @@ function createSupabaseStore(client, opts = {}) {
     async removeMember(classId, userId) {
       const rows = check(await client.from("class_members").delete().eq("class_id", classId).eq("user_id", userId).select("user_id"), "removeMember") || [];
       return rows.length > 0;
+    },
+
+    async listActivityForUsers(userIds) {
+      // page until a short page comes back so the API row cap never truncates silently
+      const pagedAll = async (build, what) => {
+        const rows = [];
+        for (let from = 0; ; from += ACTIVITY_PAGE) {
+          const page = check(await build(from, from + ACTIVITY_PAGE - 1), what) || [];
+          rows.push(...page);
+          if (page.length < ACTIVITY_PAGE) return rows;
+        }
+      };
+      const out = new Map(userIds.map((id) => [id, { lessons: [], quizAttempts: [], submissions: [] }]));
+      for (let i = 0; i < userIds.length; i += ACTIVITY_CHUNK) {
+        const ids = userIds.slice(i, i + ACTIVITY_CHUNK);
+        const [lessons, attempts, subs] = await Promise.all([
+          pagedAll((f, t) => client.from("lesson_progress").select("*").in("user_id", ids).order("user_id").order("lesson_id").range(f, t), "activity lessons"),
+          pagedAll((f, t) => client.from("quiz_attempts").select("*").in("user_id", ids).order("created_at", { ascending: false }).order("id").range(f, t), "activity quiz attempts"),
+          pagedAll((f, t) => client.from("challenge_submissions").select("*").in("user_id", ids).order("created_at", { ascending: false }).order("id").range(f, t), "activity submissions"),
+        ]);
+        for (const r of lessons) out.get(r.user_id)?.lessons.push(toProgress(r));
+        for (const r of attempts) out.get(r.user_id)?.quizAttempts.push(toAttempt(r));
+        for (const r of subs) out.get(r.user_id)?.submissions.push(toSubmission(r));
+      }
+      return out;
+    },
+
+    async bumpQbraidUsage(day, limit) {
+      return check(await client.rpc("bump_qbraid_usage", { p_day: day, p_limit: limit }), "bump_qbraid_usage") === true;
     },
   };
 }

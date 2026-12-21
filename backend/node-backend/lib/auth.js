@@ -21,6 +21,10 @@ function tokenExpMs(token) {
   }
 }
 
+function unavailable() {
+  return new HttpError(CODES.AUTH_UNAVAILABLE, "Sign-in check is temporarily unavailable.");
+}
+
 /**
  * Resolve the caller from `Authorization: Bearer <jwt>`.
  * @param {import("node:http").IncomingMessage} req
@@ -51,7 +55,12 @@ async function authenticate(req, deps) {
     res = await authClient.auth.getUser(token);
   } catch (err) {
     console.error("auth.getUser failed:", err && err.name);
-    throw new HttpError(CODES.UNAUTHORIZED, "Invalid or expired token.");
+    throw unavailable();
+  }
+  const e = res && res.error;
+  if (e && ((typeof e.status === "number" && e.status >= 500) || e.name === "AuthRetryableFetchError")) {
+    console.error("auth.getUser unavailable:", e.name || e.status);
+    throw unavailable();
   }
   const u = res && res.data && res.data.user;
   if (!res || res.error || !u) throw new HttpError(CODES.UNAUTHORIZED, "Invalid or expired token.");

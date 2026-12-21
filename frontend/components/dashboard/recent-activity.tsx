@@ -21,7 +21,7 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
   return new Date(t).toLocaleDateString();
 }
 
-function describe(a: Activity): { title: string; href: string } {
+function describe(a: Activity, challengeTitles?: Readonly<Record<string, string>>): { title: string; href: string } {
   const mod = moduleById(a.moduleId);
   if (a.type === "lesson") {
     const o = outlineById(a.id);
@@ -30,7 +30,7 @@ function describe(a: Activity): { title: string; href: string } {
   if (a.type === "quiz") {
     return { title: `${mod?.title ?? a.moduleId} quiz`, href: `/learn/${a.moduleId}/quiz` };
   }
-  return { title: `${a.id} (${mod?.title ?? a.moduleId})`, href: "/challenges" };
+  return { title: challengeTitles?.[a.id] ?? a.id, href: `/challenges/${a.id}` };
 }
 
 function Outcome({ a, completed }: { a: Activity; completed?: ReadonlySet<string> }) {
@@ -48,10 +48,13 @@ function Outcome({ a, completed }: { a: Activity; completed?: ReadonlySet<string
 export function RecentActivity({
   items,
   completedLessonIds,
+  challengeTitles,
 }: {
   items: Activity[];
   /** Lesson ids with a completed progress row (api.progress.list). Without it, no lesson status badge is shown. */
   completedLessonIds?: readonly string[];
+  /** Challenge id to title, from api.challenges.list. Without a match the id is shown. */
+  challengeTitles?: Readonly<Record<string, string>>;
 }) {
   const completed = completedLessonIds ? new Set(completedLessonIds) : undefined;
   return (
@@ -61,7 +64,7 @@ export function RecentActivity({
       ) : (
         <ul className="divide-y divide-line">
           {items.map((a, i) => {
-            const d = describe(a);
+            const d = describe(a, challengeTitles);
             return (
               <li key={`${a.type}-${a.id}-${a.at}-${i}`} className="flex items-center gap-3 px-4 py-2">
                 <span className="text-ink-3">

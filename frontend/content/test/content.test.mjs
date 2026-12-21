@@ -259,6 +259,21 @@ for (const { trackId, lessons } of loaded) {
       }
     });
 
+    test(tag + ": figure blocks are valid", () => {
+      const ids = new Set();
+      for (const b of lesson.blocks) {
+        if (b.kind !== "figure") continue;
+        const where = tag + " figure " + b.id;
+        assert.ok(typeof b.id === "string" && b.id.length > 0 && !ids.has(b.id), where + " id unique");
+        ids.add(b.id);
+        assert.ok(Number.isInteger(b.qubits) && b.qubits >= 1 && b.qubits <= 10, where + " qubits");
+        checkGates(b.circuit, where);
+        const parsed = fromQuirkJson(b.circuit);
+        assert.equal(parsed.ok, true, where + " fromQuirkJson: " + (parsed.ok ? "" : parsed.error));
+        assert.ok(typeof b.caption === "string" && b.caption.trim().length > 0, where + " caption");
+      }
+    });
+
     test(tag + ": code blocks import only executor packages", () => {
       for (const b of lesson.blocks) {
         if (b.kind !== "code") continue;
@@ -274,4 +289,31 @@ for (const { trackId, lessons } of loaded) {
       }
     });
   }
+}
+
+// ---------- wrong sentences stay gone ----------
+
+const OLD_SENTENCES = [
+  "That makes T the gate that supplies the quantum advantage",
+  "one run in four or five gives a different answer",
+  "0 + 1 + ... + (n-1)",
+];
+
+test("lessons: old wrong sentences are gone", () => {
+  for (const { lessons } of loaded) {
+    for (const lesson of lessons) {
+      const all = JSON.stringify(lesson.blocks) + mdStrings(lesson).join("\n");
+      for (const old of OLD_SENTENCES) assert.ok(!all.includes(old), lesson.id + ": still contains \"" + old + "\"");
+    }
+  }
+});
+
+if (strict) {
+  test("qft/circuit has a figure block after the gate-count caption", () => {
+    const l = loaded.find((t) => t.trackId === "fourier").lessons.find((x) => x.id === "qft/circuit");
+    assert.ok(l, "lesson id");
+    const i = l.blocks.findIndex((b) => b.kind === "math" && /phase gates add up to \(n−1\) \+ … \+ 1 \+ 0/.test(b.caption));
+    assert.ok(i >= 0, "new caption");
+    assert.equal(l.blocks[i + 1].kind, "figure");
+  });
 }

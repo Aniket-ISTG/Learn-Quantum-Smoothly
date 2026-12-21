@@ -4,8 +4,60 @@ import type { DisplayReadoutProps } from "@/lib/circuit-builder/types";
 import { BlochSphere } from "./bloch-sphere";
 import { AmplitudeGrid } from "./amplitude-grid";
 import { DensityMatrixView } from "./density-matrix";
+import { chanceLayout, formatPercent } from "./display-size";
 
-const pct = (p: number) => `${Math.round(p * 100)}%`;
+const ifLine = (cond: number) => (
+  <span className="text-ink-3">if {formatPercent(cond)}</span>
+);
+
+/**
+ * Quirk-style chance display: filled box for one wire, bars for wider spans.
+ * The cell is ~38px wide, so no percent text there (values are in aria-label/title)
+ * and the bit label only fits for span 2.
+ */
+function ChanceView({ span, p, cond }: { span: number; p: number[]; cond: number }) {
+  const layout = chanceLayout(span);
+  const bits = (i: number) => i.toString(2).padStart(span, "0");
+  const summary =
+    layout.mode === "box"
+      ? `P(1) ${formatPercent(p[1] ?? 0)}`
+      : p.map((v, i) => `${bits(i)}: ${formatPercent(v)}`).join(", ");
+  const label = cond < 1 ? `${summary}, if ${formatPercent(cond)}` : summary;
+
+  if (layout.mode === "box") {
+    const p1 = Math.min(1, Math.max(0, p[1] ?? 0));
+    return (
+      <div role="img" aria-label={label} title={label} className="flex h-full w-full flex-col items-center justify-center font-mono text-[11px] leading-3 tabular-nums text-ink">
+        <div className="relative h-8 w-10 overflow-hidden rounded-[4px] border border-line-strong bg-card">
+          <div
+            className="absolute inset-x-0 bottom-0 border-t border-accent bg-accent/15"
+            style={{ height: `${p1 * 100}%` }}
+          />
+          <span className="absolute inset-0 flex items-center justify-center">{formatPercent(p[1] ?? 0)}</span>
+        </div>
+        {cond < 1 && ifLine(cond)}
+      </div>
+    );
+  }
+
+  return (
+    <div role="img" aria-label={label} title={label} className="flex h-full w-full flex-col items-stretch justify-center px-1 font-mono text-[11px] leading-3 tabular-nums text-ink">
+      <div className="flex flex-col" style={{ height: layout.height - (cond < 1 ? 12 : 0) }}>
+        {p.slice(0, layout.rows).map((v, i) => (
+          <div key={i} className="flex min-h-0 flex-1 items-center gap-1">
+            {layout.mode === "rows" && span <= 2 && (
+              <span className="shrink-0 text-ink-2">{bits(i)}</span>
+            )}
+            <div className="h-1/2 min-h-px flex-1 bg-raised">
+              <div className="h-full bg-accent" style={{ width: `${Math.min(1, Math.max(0, v)) * 100}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      {cond < 1 && <div className="text-center">{ifLine(cond)}</div>}
+    </div>
+  );
+}
 
 export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
   if (gate.gate === "Amps") {
@@ -37,8 +89,9 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
       case "bloch":
         if (display.bloch) {
           return (
-            <div className="flex h-full w-full flex-col items-center justify-center">
+            <div className="flex h-full w-full flex-col items-center justify-center font-mono text-[11px] leading-3 tabular-nums">
               <BlochSphere vector={display.bloch} size={52} />
+              {display.conditionProbability < 1 && ifLine(display.conditionProbability)}
             </div>
           );
         }
@@ -46,19 +99,7 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
       case "chance": {
         const p = display.probabilities;
         if (p && p.length > 0) {
-          if (gate.span === 1) {
-            body = <span>P(1) {pct(p[1] ?? 0)}</span>;
-          } else {
-            let best = 0;
-            p.forEach((v, i) => {
-              if (v > p[best]) best = i;
-            });
-            body = (
-              <span>
-                {best.toString(2).padStart(gate.span, "0")} {pct(p[best])}
-              </span>
-            );
-          }
+          return <ChanceView span={gate.span} p={p} cond={display.conditionProbability} />;
         }
         break;
       }
@@ -84,7 +125,7 @@ export function DisplayReadout({ gate, display }: DisplayReadoutProps) {
       className="flex h-full w-full flex-col items-center justify-center overflow-hidden text-center font-mono text-[11px] leading-3 tabular-nums text-ink"
     >
       {body}
-      {showIf && <span className="text-ink-3">if {pct(display.conditionProbability)}</span>}
+      {showIf && ifLine(display.conditionProbability)}
     </div>
   );
 }

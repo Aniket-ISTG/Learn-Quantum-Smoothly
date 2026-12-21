@@ -5,7 +5,7 @@
  *
  * Env: EXECUTION_SERVICE_URL, EXECUTOR_TOKEN, QBRAID_EXECUTION_URL (qbraid runs, default = the first URL),
  * EXECUTION_WAKE_TIMEOUT_MS (default 120000), EXECUTION_POLL_MS (default 3000),
- * EXECUTION_BACKENDS_TIMEOUT_MS (default 5000, tests only).
+ * EXECUTION_BACKENDS_TIMEOUT_MS (default 5000, tests only), EXECUTION_REQUEST_TIMEOUT_MS (default 60000, tests only).
  * @typedef {import("./types").Executor} Executor
  */
 const { HttpError, CODES } = require("./http");
@@ -77,12 +77,16 @@ function createExecutorClient(env = process.env) {
     return url;
   }
 
-  /** fetch with a hard timeout; network failure -> EXECUTOR_UNAVAILABLE, timeout -> TIMEOUT. */
-  async function timedFetch(url, init, timeoutMs) {
+  /**
+   * fetch with a hard timeout covering headers and body; network failure -> EXECUTOR_UNAVAILABLE,
+   * timeout -> TIMEOUT. `read(res)` runs inside the timed section so a stalled body is cut off too.
+   */
+  async function timedFetch(url, init, timeoutMs, read) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      return await fetch(url, { ...init, signal: ctl.signal });
+      const res = await fetch(url, { ...init, signal: ctl.signal });
+      return read ? await read(res) : res;
     } catch (err) {
       if (ctl.signal.aborted) throw new HttpError(CODES.TIMEOUT, FIXED_MESSAGES.TIMEOUT);
       console.error("Executor unreachable:", err && err.message);
@@ -114,17 +118,21 @@ function createExecutorClient(env = process.env) {
   async function post(url, path, payload) {
     requireUrl(url);
     await wake(url);
-    const res = await timedFetch(
+    const { res, body } = await timedFetch(
       `${url}${path}`,
       { method: "POST", headers: headers(), body: JSON.stringify(payload) },
-      REQUEST_TIMEOUT_MS
+      intEnv(env, "EXECUTION_REQUEST_TIMEOUT_MS", REQUEST_TIMEOUT_MS),
+      async (r) => {
+        let parsed = null;
+        try {
+          parsed = await r.json();
+        } catch (err) {
+          if (err && err.name === "AbortError") throw err;
+          parsed = null;
+        }
+        return { res: r, body: parsed };
+      }
     );
-    let body = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
     if (!res.ok) throw mapExecutorError(res.status, body);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       console.error("Executor returned a non-object body for", path);
@@ -136,13 +144,12 @@ function createExecutorClient(env = process.env) {
   /** One /v1/backends call. Returns the list or null on any failure. No wake-up wait. */
   async function fetchBackends(url) {
     try {
-      const res = await timedFetch(
+      const body = await timedFetch(
         `${url}/v1/backends`,
         { method: "GET", headers: headers() },
-        intEnv(env, "EXECUTION_BACKENDS_TIMEOUT_MS", DEFAULT_BACKENDS_TIMEOUT_MS)
+        intEnv(env, "EXECUTION_BACKENDS_TIMEOUT_MS", DEFAULT_BACKENDS_TIMEOUT_MS),
+        async (res) => (res.ok ? res.json() : null)
       );
-      if (!res.ok) return null;
-      const body = await res.json();
       return body && Array.isArray(body.backends) ? body.backends : null;
     } catch {
       return null;

@@ -197,6 +197,45 @@ class TestRun(unittest.TestCase):
         now[0] += 86400
         a.run("q", 1, "a")
 
+    def test_two_threads_at_cap_minus_one_run_once(self):
+        import threading
+        import time as _t
+
+        class SlowDevice(FakeDevice):
+            def run(self, qasm, shots=None):
+                _t.sleep(0.05)  # widen the check-then-increment window
+                return super().run(qasm, shots)
+
+        d = SlowDevice("a")
+        a, _ = adapter([d], env={"QBRAID_API_KEY": KEY, "QBRAID_DAILY_JOB_CAP": "2"})
+        a.run("q", 1, "a")  # used = 1 = cap - 1
+        results = []
+
+        def go():
+            try:
+                a.run("q", 1, "a")
+                results.append("ok")
+            except ExecError as e:
+                results.append(e.code)
+
+        threads = [threading.Thread(target=go) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), ["QUOTA_EXCEEDED", "ok"])
+        self.assertEqual(d.runs, 2)
+
+    def test_slot_released_when_submission_raises(self):
+        d = FakeDevice("a", run_exc=RuntimeError("boom"))
+        a, _ = adapter([d], env={"QBRAID_API_KEY": KEY, "QBRAID_DAILY_JOB_CAP": "1"})
+        with self.assertRaises(ExecError) as c:
+            a.run("q", 1, "a")
+        self.assertEqual(c.exception.code, "BACKEND_ERROR")
+        d.run_exc = None
+        a.run("q", 1, "a")  # slot was released, so this is allowed
+        self.assertEqual(d.runs, 2)
+
     def test_timeout_cancels(self):
         job = FakeJob({}, timeout=True)
         a, _ = adapter([FakeDevice("a", job=job)])

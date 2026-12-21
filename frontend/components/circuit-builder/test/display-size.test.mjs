@@ -26,3 +26,18 @@ test("only wide displays change the cell width", () => {
   assert.equal(displayWidth("H", 1), null);
   assert.equal(displayWidth("Bloch", 1), null);
 });
+
+test("chance display picks box, rows or bars by span", async () => {
+  const { chanceLayout } = await import("../display-size.ts");
+  assert.equal(chanceLayout(1).mode, "box");
+  assert.equal(chanceLayout(2).mode, "rows");
+  assert.equal(chanceLayout(3).mode, "rows");
+  assert.equal(chanceLayout(4).mode, "bars");
+  for (let n = 1; n <= 4; n++) {
+    const l = chanceLayout(n);
+    assert.equal(l.height, n * 56 - 8);
+    assert.equal(l.rows, 2 ** n);
+  }
+  assert.equal(chanceLayout(2).showPercent, true);
+  assert.equal(chanceLayout(3).showPercent, chanceLayout(3).rowHeight >= 14);
+});

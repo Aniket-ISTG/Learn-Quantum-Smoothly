@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { usePathname } from "next/navigation";
 import type { Lesson } from "@/content/types";
 import type { TutorContext } from "@/lib/api/types";
 import { getLiveCircuitJson, useLiveCircuit } from "@/lib/circuit-tracker";
 import { cn } from "@/lib/ui/cn";
+import { KetFigure } from "@/components/ket/ket-figure";
+import { registerInlineHost } from "@/lib/ket/store";
+import { useKet } from "@/lib/ket/hooks";
 import { CheckQuiz } from "@/components/learn/check-quiz";
 import { TutorThread, useTutorChat } from "@/components/tutor/tutor-thread";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -62,6 +65,37 @@ export function LessonCompanion({
 
   const chat = useTutorChat(buildContext, { storageKey: `lqs.lesson.chat.${lesson.id}` });
 
+  // Ket's inline voice: host chat/explain requests here when the rail is visible.
+  const hostId = useId();
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    let off: (() => void) | null = null;
+    const sync = () => {
+      if (mq.matches && !off) off = registerInlineHost(hostId);
+      else if (!mq.matches && off) {
+        off();
+        off = null;
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      off?.();
+    };
+  }, [hostId]);
+
+  const ket = useKet();
+  const seenNonce = useRef<number | null>(ket.request?.nonce ?? null);
+  useEffect(() => {
+    const r = ket.request;
+    if (!r || r.target !== "inline" || ket.inlineHost !== hostId || seenNonce.current === r.nonce) return;
+    seenNonce.current = r.nonce;
+    setTab("ask");
+    if (r.prompt) chat.send(r.prompt);
+    else inputRef.current?.focus();
+  }, [ket.request, ket.inlineHost, hostId, chat]);
+
   // "Ask about this" from a text selection in the reading column.
   const handled = useRef<number | null>(null);
   useEffect(() => {
@@ -87,9 +121,12 @@ export function LessonCompanion({
   return (
     <section aria-label="Study companion" className="flex h-full min-h-0 flex-col rounded-lg border border-line bg-card">
       <div role="tablist" aria-label="Study companion" className="flex h-11 shrink-0 items-end gap-4 border-b border-line px-4">
+        <span className="mb-1.5 self-center">
+          <KetFigure mood={chat.loading ? "thinking" : "idle"} size={24} />
+        </span>
         {(
           [
-            ["ask", "Ask the tutor"],
+            ["ask", "Ask Ket"],
             ["practice", `Practice · ${lesson.check.length}`],
           ] as const
         ).map(([id, label]) => (
@@ -121,11 +158,16 @@ export function LessonCompanion({
       {tab === "ask" ? (
         <>
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {chat.messages.length === 0 && (
+              <div className="px-4 pt-4">
+                <KetFigure mood="happy" size={56} label="Ket" />
+              </div>
+            )}
             <TutorThread
               chat={chat}
               hasCircuit={false}
               prompts={promptsFor(lesson)}
-              intro="Ask anything about this lesson. Select text in the lesson to ask about it"
+              intro="I am Ket. I have read this lesson with you. Ask me anything, or select text in the lesson and ask about just that"
             />
           </div>
           <form
@@ -142,7 +184,7 @@ export function LessonCompanion({
               onKeyDown={onKey}
               rows={2}
               placeholder={`Ask about ${lesson.title}`}
-              aria-label="Ask the tutor about this lesson"
+              aria-label="Ask Ket about this lesson"
               className="w-full resize-none rounded-md border border-line bg-sunken px-3 py-2 text-small text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none"
             />
             <div className="mt-2 flex items-center justify-between">
@@ -162,7 +204,7 @@ export function LessonCompanion({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {lesson.check.length > 0 ? (
-            <CheckQuiz questions={lesson.check} onAllCorrect={onAllCorrect} />
+            <CheckQuiz questions={lesson.check} onAllCorrect={onAllCorrect} lessonId={lesson.id} />
           ) : (
             <p className="text-small text-ink-2">This lesson has no practice questions</p>
           )}

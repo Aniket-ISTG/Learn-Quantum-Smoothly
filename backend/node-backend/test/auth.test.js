@@ -44,8 +44,9 @@ test("bad scheme is 401", async () => {
   await rejects(authenticate(reqWith("Basic abc"), deps), "UNAUTHORIZED", 401);
 });
 
-test("getUser error or null user is 401", async () => {
-  await rejects(authenticate(reqWith("Bearer t1"), fakeDeps({ error: { message: "x" } }).deps), "UNAUTHORIZED", 401);
+test("getUser rejection or null user is 401", async () => {
+  await rejects(authenticate(reqWith("Bearer t1"), fakeDeps({ error: { message: "x", status: 401 } }).deps), "UNAUTHORIZED", 401);
+  await rejects(authenticate(reqWith("Bearer t3"), fakeDeps({ error: { message: "x" } }).deps), "UNAUTHORIZED", 401);
   await rejects(authenticate(reqWith("Bearer t2"), fakeDeps({ user: null }).deps), "UNAUTHORIZED", 401);
 });
 
@@ -152,4 +153,13 @@ test("getAuthClient needs url and anon key, ignores the service key, and caches"
       if (keep[n] === undefined) delete process.env[n]; else process.env[n] = keep[n];
     }
   }
+});
+
+test("outage is 503 AUTH_UNAVAILABLE, not 401", async () => {
+  const mk = (getUser) => ({ authClient: { auth: { getUser } } });
+  await rejects(authenticate(reqWith("Bearer o1"), mk(async () => { throw new Error("fetch failed"); })), "AUTH_UNAVAILABLE", 503);
+  await rejects(authenticate(reqWith("Bearer o2"), mk(async () => ({ data: { user: null }, error: { status: 502, message: "bad gateway" } }))), "AUTH_UNAVAILABLE", 503);
+  await rejects(authenticate(reqWith("Bearer o3"), mk(async () => ({ data: { user: null }, error: { name: "AuthRetryableFetchError", message: "x" } }))), "AUTH_UNAVAILABLE", 503);
+  // a rejected token stays 401
+  await rejects(authenticate(reqWith("Bearer o4"), mk(async () => ({ data: { user: null }, error: { status: 401, message: "bad jwt" } }))), "UNAUTHORIZED", 401);
 });

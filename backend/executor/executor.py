@@ -6,6 +6,7 @@ status from contract.ERROR_STATUS. Learner code never sees this process's enviro
 
 import hmac
 import json
+import math
 import os
 import re
 import shutil
@@ -13,6 +14,7 @@ import stat
 import tempfile
 import threading
 import time
+from importlib import metadata
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, Request
@@ -21,7 +23,7 @@ from fastapi.responses import JSONResponse
 
 import harness
 from backends import _load, local_backends, run_qasm
-from contract import LIMITS, ExecError
+from contract import LIMITS, MAX_VALUES, ExecError
 from qbraid_adapter import QbraidAdapter
 from sandbox import _bwrap_path, run_python
 from schemas import (
@@ -204,6 +206,24 @@ def _run_qbraid(req):
     return RunQasmResponse(**result).model_dump()
 
 
+_VERSION_PACKAGES = ("qiskit", "qiskit-aer", "cirq-core", "pennylane", "numpy")
+_versions = None
+
+
+def package_versions():
+    """Installed versions of the packages that grade a submission; absent packages are left out."""
+    global _versions
+    if _versions is None:
+        found = {}
+        for name in _VERSION_PACKAGES:
+            try:
+                found[name] = metadata.version(name)
+            except metadata.PackageNotFoundError:
+                pass
+        _versions = found
+    return dict(_versions)
+
+
 def _code_response(run, circuits=None):
     ok = run["exit_code"] == 0 and not run["timed_out"]
     return RunCodeResponse(
@@ -216,37 +236,69 @@ def _code_response(run, circuits=None):
         durationMs=run["duration_ms"],
         error=run["error"],
         circuits=circuits or [],
+        versions=package_versions(),
     ).model_dump()
 
 
 @app.post("/v1/run-code")
 def post_run_code(req: RunCodeRequest):
     if req.mode == "challenge":
-        if req.framework != "qiskit":
-            raise ExecError("INVALID_REQUEST", "challenge mode supports only the qiskit framework")
         if not req.cases:
             raise ExecError("INVALID_REQUEST", "challenge mode needs cases")
         ids = [c.id for c in req.cases]
         if len(set(ids)) != len(ids):
             raise ExecError("INVALID_REQUEST", "case ids must be unique")
+        if sum(1 for c in req.cases if c.visible) > 1:
+            raise ExecError("INVALID_REQUEST", "challenge mode takes exactly one visible case")
     with _Slot(_local_sem):
         if req.mode == "script":
             return _code_response(run_python(req.code))
         return _run_challenge(req)
 
 
-def _run_challenge(req):
-    cases = [{"id": c.id, "params": c.params} for c in req.cases]
+def _case_dict(case, visible):
+    return {
+        "id": case.id,
+        "params": case.params,
+        "visible": visible,
+        "qubits": case.qubits,
+        "oracle": [op.model_dump() for op in case.oracle] if case.oracle is not None else None,
+    }
+
+
+def _run_cases(req, cases, hidden):
+    """One sandbox process over `cases`; returns (run, circuits)."""
     out_dir = tempfile.mkdtemp(prefix="lqs-out-")
     try:
         results_path = os.path.join(out_dir, "_results.json")
-        source = harness.render(cases, results_path)
+        source = harness.render(
+            cases, results_path, req.framework, req.entry, req.function, case_seconds=harness.CASE_SECONDS
+        )
         # The harness is the entry point; the learner's code is main.py beside it.
         run = run_python(source, files={"main.py": req.code}, entry="_harness.py", rw_paths=[out_dir])
-        circuits = _collect_results(results_path, cases, run)
+        return run, _collect_results(results_path, cases, run, hidden=hidden)
     finally:
         shutil.rmtree(out_dir, ignore_errors=True)
-    return _code_response(run, circuits)
+
+
+def _run_challenge(req):
+    """The visible case runs in one process, every hidden case in a second one.
+
+    Only the visible process's stdout, stderr and error text are returned; a hidden case's error
+    is an exception class name or "timeout". A request with no visible case is the run-03 shape:
+    one process, every case treated as visible.
+    """
+    visible = [c for c in req.cases if c.visible]
+    if not visible:
+        run, circuits = _run_cases(req, [_case_dict(c, True) for c in req.cases], hidden=False)
+        return _code_response(run, circuits)
+    hidden = [c for c in req.cases if not c.visible]
+    run, shown = _run_cases(req, [_case_dict(c, True) for c in visible], hidden=False)
+    by_id = {c["caseId"]: c for c in shown}
+    if hidden:
+        _, rest = _run_cases(req, [_case_dict(c, False) for c in hidden], hidden=True)
+        by_id.update({c["caseId"]: c for c in rest})
+    return _code_response(run, [by_id[c.id] for c in req.cases])
 
 
 # -- challenge results --------------------------------------------------------------
@@ -268,6 +320,10 @@ def _read_small_file(path):
         os.close(fd)
 
 
+_CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+_SIGXCPU_EXIT = 128 + 24  # run_python reports a signal as 128 + signal
+
+
 def _no_result_reason(run):
     if run["timed_out"]:
         return "The program timed out before building the circuit"
@@ -279,8 +335,36 @@ def _no_result_reason(run):
     return "The program produced no result"
 
 
-def _collect_results(path, cases, run):
-    """One {caseId, qasm, error} per requested case, validated; never trusts the file."""
+def _hidden_reason(run):
+    """What a hidden case with no result may say: "timeout" or an exception class name."""
+    if run["timed_out"] or run["exit_code"] == _SIGXCPU_EXIT:
+        return "timeout"
+    err = run.get("error")
+    if err and _CLASS_NAME.match(str(err.get("type", ""))):
+        return err["type"]
+    return "Exception"
+
+
+def _clean_values(raw):
+    """1..MAX_VALUES finite numbers as floats, else None."""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_VALUES:
+        return None
+    out = []
+    for x in raw:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            return None
+        f = float(x)
+        if not math.isfinite(f):
+            return None
+        out.append(f)
+    return out
+
+
+def _collect_results(path, cases, run, hidden=False):
+    """One {caseId, qasm, values, error, timedOut} per requested case, validated; never trusts the file.
+
+    For a hidden process the error is reduced here as well: "timeout" or a class-name-shaped word.
+    """
     raw = _read_small_file(path)
     parsed = None
     if raw is not None and len(raw) <= RESULTS_MAX_BYTES:
@@ -293,19 +377,33 @@ def _collect_results(path, cases, run):
         for item in parsed:
             if isinstance(item, dict) and isinstance(item.get("caseId"), str):
                 by_id.setdefault(item["caseId"], item)
-    fallback = _no_result_reason(run)
+    fallback = _hidden_reason(run) if hidden else _no_result_reason(run)
     circuits = []
     for case in cases:
         item = by_id.get(case["id"])
         qasm = item.get("qasm") if item else None
+        values = _clean_values(item.get("values")) if item else None
         error = item.get("error") if item else None
+        timed_out = bool(item.get("timedOut") is True) if item else False
         if not isinstance(qasm, str) or len(qasm.encode("utf-8")) > LIMITS["maxQasmBytes"]:
             qasm = None
         if not isinstance(error, str):
             error = None
-        if qasm is None and error is None:
+        if timed_out:
+            qasm = values = None
+            error = "timeout"
+        if qasm is None and values is None and error is None:
             error = fallback
-        if qasm is not None:
+            timed_out = fallback == "timeout" or bool(run["timed_out"])
+        if qasm is not None or values is not None:
             error = None
-        circuits.append({"caseId": case["id"], "qasm": qasm, "error": error[:500] if error else None})
+        if hidden and error is not None:
+            error = error if _CLASS_NAME.match(error) else "Exception"
+        circuits.append({
+            "caseId": case["id"],
+            "qasm": qasm,
+            "values": values,
+            "error": error[:500] if error else None,
+            "timedOut": timed_out,
+        })
     return circuits

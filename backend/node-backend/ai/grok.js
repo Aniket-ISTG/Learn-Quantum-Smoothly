@@ -48,11 +48,14 @@ async function request(body, timeoutMs = 45_000) {
       console.error("Response:", errorBody);
       console.error("====================================");
 
-      throw new Error(
+      const failure = new Error(
         response.status === 429
           ? "The AI service is rate-limited. Please try again shortly."
           : `Groq request failed (${response.status}): ${errorBody}`
       );
+      failure.status = response.status;
+      failure.body = errorBody;
+      throw failure;
     }
 
     return response;
@@ -141,7 +144,103 @@ async function streamGrokText(system, messages) {
   );
 }
 
+class AiUnavailableError extends Error {
+  constructor(message = "The AI service is unavailable.") {
+    super(message);
+    this.name = "AiUnavailableError";
+  }
+}
+
+class AiRateLimitError extends Error {
+  constructor(message = "The AI service is rate-limited. Please try again shortly.") {
+    super(message);
+    this.name = "AiRateLimitError";
+  }
+}
+
+class AiSchemaError extends Error {
+  constructor(message = "The AI service returned data that does not match the schema.") {
+    super(message);
+    this.name = "AiSchemaError";
+  }
+}
+
+async function generateStructured({
+  system,
+  user,
+  schemaName,
+  schema,
+  maxTokens,
+  reasoningEffort = "low",
+  timeoutMs = 45_000,
+}) {
+  if (!process.env.GROQ_API_KEY) {
+    throw new AiUnavailableError("The AI service is not configured.");
+  }
+
+  let response;
+
+  try {
+    response = await request(
+      {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: schemaName, strict: true, schema },
+        },
+        max_completion_tokens: maxTokens,
+        reasoning_effort: reasoningEffort,
+      },
+      timeoutMs
+    );
+  } catch (error) {
+    if (error.status === 429) {
+      throw new AiRateLimitError();
+    }
+
+    if (
+      error.status === 400 &&
+      /does not match the expected schema/i.test(error.body ?? "")
+    ) {
+      throw new AiSchemaError();
+    }
+
+    // Never forward the provider body or message: it may echo request headers.
+    throw new AiUnavailableError(
+      error.status
+        ? `The AI service failed (${error.status}).`
+        : "The AI service could not be reached."
+    );
+  }
+
+  let content;
+
+  try {
+    const payload = await response.json();
+    content = payload.choices?.[0]?.message?.content;
+  } catch {
+    throw new AiUnavailableError("The AI service returned an unreadable response.");
+  }
+
+  if (!content) {
+    throw new AiSchemaError("The AI service returned an empty response.");
+  }
+
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new AiSchemaError("The AI service returned malformed structured data.");
+  }
+}
+
 module.exports = {
+  generateStructured,
+  AiUnavailableError,
+  AiRateLimitError,
+  AiSchemaError,
   generateGrokText,
   generateGrokJson,
   streamGrokText,

@@ -27,6 +27,7 @@ function createMemoryStore(seed = {}) {
   const submissions = [];
   const classes = new Map(); // id -> {id, name, instructorId, joinCode, createdAt}
   const members = []; // {classId, userId, joinedAt}
+  const qbraidDays = new Map(); // day -> jobs
 
   const summary = (c, userId) => {
     const owner = c.instructorId === userId;
@@ -131,6 +132,25 @@ function createMemoryStore(seed = {}) {
       const i = members.findIndex((m) => m.classId === classId && m.userId === userId);
       if (i < 0) return false;
       members.splice(i, 1);
+      return true;
+    },
+
+    async listActivityForUsers(userIds) {
+      const out = new Map();
+      for (const id of userIds) {
+        out.set(id, {
+          lessons: await this.listLessonProgress(id),
+          quizAttempts: await this.listQuizAttempts(id),
+          submissions: await this.listSubmissions(id),
+        });
+      }
+      return out;
+    },
+
+    async bumpQbraidUsage(day, limit) {
+      const n = qbraidDays.get(day) || 0;
+      if (!(limit > 0) || n >= limit) return false;
+      qbraidDays.set(day, n + 1);
       return true;
     },
   };

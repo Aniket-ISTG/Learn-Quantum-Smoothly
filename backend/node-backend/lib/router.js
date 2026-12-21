@@ -87,6 +87,32 @@ function clientIp(req) {
   return req.socket?.remoteAddress || "unknown";
 }
 
+// Failed-auth throttle: per IP, bounded, fixed one-minute window.
+const AUTH_FAIL_LIMIT = 30;
+const authFails = new Map();
+
+function resetAuthFailures() {
+  authFails.clear();
+}
+
+function authFailBlocked(ip, now) {
+  const b = authFails.get(ip);
+  return !!b && now < b.resetAt && b.count >= AUTH_FAIL_LIMIT;
+}
+
+function recordAuthFailure(ip, now) {
+  let b = authFails.get(ip);
+  if (!b || now >= b.resetAt) {
+    if (!b && authFails.size >= MAX_BUCKETS) {
+      for (const [k, v] of authFails) if (now >= v.resetAt) authFails.delete(k);
+      if (authFails.size >= MAX_BUCKETS) return;
+    }
+    b = { count: 0, resetAt: now + 60000 };
+    authFails.set(ip, b);
+  }
+  b.count++;
+}
+
 /** @param {import("./types").RouteCtx} ctx */
 function requireStore(ctx) {
   const store = ctx.deps && ctx.deps.store;
@@ -114,7 +140,7 @@ function createRouter(routes, deps) {
     if (method === "OPTIONS") {
       const known = routes.some((r) => matchRoute([r], r.method, url.pathname));
       if (!known) return false;
-      res.writeHead(204, corsHeaders());
+      res.writeHead(204, corsHeaders(req));
       res.end();
       return true;
     }
@@ -130,8 +156,23 @@ function createRouter(routes, deps) {
         if (!deps || typeof deps.authenticate !== "function") {
           throw new HttpError(CODES.DATA_NOT_CONFIGURED, "Authentication is not configured.");
         }
-        user = await deps.authenticate(req, deps);
-        if (!user) throw new HttpError(CODES.UNAUTHORIZED, "Sign in required.");
+        const ip = clientIp(req);
+        const hasBearer = /^Bearer\s/i.test(String(req.headers.authorization || ""));
+        if (hasBearer && authFailBlocked(ip, Date.now())) {
+          throw new HttpError(CODES.RATE_LIMITED, "Too many failed sign-in attempts. Try again shortly.", {
+            retryAfterS: 60,
+          });
+        }
+        try {
+          user = await deps.authenticate(req, deps);
+        } catch (err) {
+          if (err instanceof HttpError && err.code === CODES.UNAUTHORIZED) recordAuthFailure(ip, Date.now());
+          throw err;
+        }
+        if (!user) {
+          if (hasBearer) recordAuthFailure(ip, Date.now());
+          throw new HttpError(CODES.UNAUTHORIZED, "Sign in required.");
+        }
         if (auth === "instructor" && user.role !== "instructor") {
           throw new HttpError(CODES.FORBIDDEN, "Instructor access required.");
         }
@@ -152,7 +193,12 @@ function createRouter(routes, deps) {
 
       const query = Object.fromEntries(url.searchParams);
       const out = await route.handler({ req, params, query, body, user, deps });
-      if (out && !res.headersSent) sendJson(res, out.status ?? 200, out.body ?? {});
+      if (out) {
+        if (!res.headersSent) sendJson(res, out.status ?? 200, out.body ?? {});
+      } else if (!res.headersSent && !res.writableEnded) {
+        console.error(`Handler returned nothing and wrote nothing: ${route.method} ${route.path}`);
+        sendError(res, new Error("handler produced no response"));
+      }
     } catch (err) {
       sendError(res, err);
     }
@@ -160,4 +206,4 @@ function createRouter(routes, deps) {
   };
 }
 
-module.exports = { matchRoute, createRouter, rateLimit, requireStore };
+module.exports = { matchRoute, createRouter, rateLimit, requireStore, resetAuthFailures };

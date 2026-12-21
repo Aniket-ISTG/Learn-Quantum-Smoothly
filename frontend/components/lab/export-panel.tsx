@@ -14,7 +14,6 @@ import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/states";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { ImportQasmDialog } from "./import-qasm-dialog";
 
 type TabId = "qiskit" | "cirq" | "pennylane" | "qasm";
 
@@ -48,17 +47,14 @@ export function ExportPanel({
   circuit,
   qubits,
   isEmpty,
-  onImport,
 }: {
   circuit: QuirkCircuit;
   qubits: number;
   isEmpty: boolean;
-  onImport(c: QuirkCircuit): string | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [tab, setTab] = useState<TabId>("qiskit");
-  const [importOpen, setImportOpen] = useState(false);
   const [settled, setSettled] = useState<Settled | null>(null);
   const [retry, setRetry] = useState(0);
 
@@ -125,20 +121,13 @@ export function ExportPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs
-          tabs={TABS}
-          value={tab}
-          onChange={(id) => setTab(id as TabId)}
-          ariaLabel="Export format"
-          idPrefix="export"
-        />
-        <div className="flex items-center gap-2">
-          <Button size="sm" icon="upload" onClick={() => setImportOpen(true)}>
-            Import QASM
-          </Button>
-        </div>
-      </div>
+      <Tabs
+        tabs={TABS}
+        value={tab}
+        onChange={(id) => setTab(id as TabId)}
+        ariaLabel="Export format"
+        idPrefix="export"
+      />
 
       <div
         role="tabpanel"
@@ -212,12 +201,6 @@ export function ExportPanel({
           </>
         ) : null}
       </div>
-
-      <ImportQasmDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImport={onImport}
-      />
     </div>
   );
 }

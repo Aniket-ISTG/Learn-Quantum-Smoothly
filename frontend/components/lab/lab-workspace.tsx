@@ -1,14 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { QuirkCircuit } from "@/lib/circuit-builder/types";
+import { ApiError, errorMessage } from "@/lib/api/client";
+import type { RoomSummary } from "@/lib/api/types";
+import { fromQuirkJson } from "@/lib/circuit-builder/quirk-json";
+import type { CircuitState, QuirkCircuit } from "@/lib/circuit-builder/types";
+import type { CollabBinding, Peer, RoomStatus } from "@/lib/collab/types";
+import { useRoom } from "@/lib/collab/use-room";
 import { readLabHash } from "@/lib/handoff";
+import { emitKetEvent } from "@/lib/ket/events";
 import { openTutor } from "@/lib/ai/tutor-context";
 import { lessonHref, outlineById } from "@/content/curriculum";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Icon } from "@/components/ui/icon";
+import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import {
   ResizableGroup,
@@ -16,7 +24,13 @@ import {
   ResizeHandle,
   usePanelRef,
 } from "@/components/ui/resizable";
+import { InviteDialog } from "@/components/collab/invite-dialog";
+import { PresenceBar } from "@/components/collab/presence-bar";
+import { RemoteSelections } from "@/components/collab/remote-selections";
+import { ExportMenu } from "@/components/figure/export-menu";
+import { ShareDialog } from "@/components/share/share-dialog";
 import { BuilderToolbar } from "@/components/circuit-builder/builder-toolbar";
+import { CanvasNote } from "@/components/circuit-builder/canvas-note";
 import { CircuitGrid } from "@/components/circuit-builder/circuit-grid";
 import { DragGhost } from "@/components/circuit-builder/drag-ghost";
 import { GatePalette } from "@/components/circuit-builder/gate-palette";
@@ -35,13 +49,114 @@ const BOTTOM_TABS = [
   { id: "run", label: "Run" },
 ];
 
-export function LabWorkspace() {
+interface RoomView {
+  roomId: string;
+  room: RoomSummary;
+  status: RoomStatus;
+  peers: Peer[];
+  me: string | null;
+  binding: CollabBinding;
+}
+
+/** The lab owner seeds a new room from their saved circuit when the page is opened with ?seed=lab. */
+function readSeed(): CircuitState | null {
+  if (typeof window === "undefined") return null;
+  if (new URLSearchParams(window.location.search).get("seed") !== "lab") return null;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return null;
+    const parsed = fromQuirkJson(saved);
+    return parsed.ok ? parsed.circuit : null;
+  } catch {
+    return null;
+  }
+}
+
+export function LabWorkspace({ roomId }: { roomId?: string }) {
+  return roomId ? <RoomLab key={roomId} roomId={roomId} /> : <LabShell room={null} />;
+}
+
+function RoomProblem({ error }: { error: ApiError }) {
+  const back = (
+    <ButtonLink href="/lab/rooms" size="sm">
+      All rooms
+    </ButtonLink>
+  );
+  if (error.status === 401) {
+    return (
+      <ErrorState
+        title="Sign in to join this room"
+        message="Rooms are limited to their members."
+        action={
+          <ButtonLink href="/login" size="sm" variant="primary">
+            Sign in
+          </ButtonLink>
+        }
+      />
+    );
+  }
+  if (error.status === 404 || error.status === 403) {
+    return (
+      <ErrorState
+        title="Room not available"
+        message="You are not a member of this room, or it no longer exists. Ask the owner for an invite code."
+        code={error.code}
+        action={back}
+      />
+    );
+  }
+  if (error.status === 409) {
+    return (
+      <ErrorState
+        title="This room is full"
+        message="A room holds up to 8 people. Ask the owner to remove someone, then join with the invite code."
+        code={error.code}
+        action={back}
+      />
+    );
+  }
+  return (
+    <ErrorState
+      title="Cannot open this room"
+      message={errorMessage(error)}
+      code={error.code}
+      onRetry={() => window.location.reload()}
+      action={back}
+    />
+  );
+}
+
+function RoomLab({ roomId }: { roomId: string }) {
+  const [seed] = useState(readSeed);
+  const r = useRoom(roomId, { seed });
+  if (!r.binding || !r.room) {
+    return (
+      <div className="h-full min-h-0 overflow-auto p-6">
+        <div className="mx-auto w-full max-w-[720px]">
+          {r.error ? <RoomProblem error={r.error} /> : <LoadingBlock label="Loading room" lines={4} />}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <LabShell
+      room={{ roomId, room: r.room, status: r.status, peers: r.peers, me: r.me, binding: r.binding }}
+    />
+  );
+}
+
+function LabShell({ room }: { room: RoomView | null }) {
   const { toast } = useToast();
-  const b = useCircuitBuilder();
+  const router = useRouter();
+  const b = useCircuitBuilder({ collab: room?.binding ?? null });
   const { load } = b;
+  const inRoom = room !== null;
   const [from, setFrom] = useState<string | null>(null);
   const [bottomTab, setBottomTab] = useState("code");
   const [qasmOpen, setQasmOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState({ left: true, right: true, bottom: true });
 
   const leftRef = usePanelRef();
@@ -53,7 +168,8 @@ export function LabWorkspace() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quirk = b.quirk;
   useEffect(() => {
-    if (!loadedRef.current) return;
+    // Room mode never touches the saved lab circuit.
+    if (inRoom || !loadedRef.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       try {
@@ -65,7 +181,7 @@ export function LabWorkspace() {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [quirk]);
+  }, [quirk, inRoom]);
 
   const applyHash = useCallback(() => {
     const hash = window.location.hash;
@@ -105,6 +221,8 @@ export function LabWorkspace() {
   }, [load, toast]);
 
   useEffect(() => {
+    // Room mode ignores #circuit= and #new hashes; the room is the source of truth.
+    if (inRoom) return;
     let live = true;
     queueMicrotask(() => {
       if (live) applyHash();
@@ -116,7 +234,29 @@ export function LabWorkspace() {
     };
     // Run on mount and on hashchange only; applyHash identity changes must not reload the circuit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [inRoom]);
+
+  // Tell Ket about a simulator error once per distinct (code, col, wire); a cleared error resets the memory.
+  const simError = b.view.error;
+  const emittedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!simError) {
+      emittedRef.current = null;
+      return;
+    }
+    // Network and timeout failures are outages, not something wrong with the circuit.
+    if (!simError.code) return;
+    const key = `${simError.code}:${simError.col ?? ""}:${simError.wire ?? ""}`;
+    if (emittedRef.current === key) return;
+    emittedRef.current = key;
+    emitKetEvent({
+      type: "simulate-error",
+      code: simError.code,
+      message: simError.message,
+      col: simError.col === undefined ? null : simError.col + 1,
+      wire: simError.wire ?? null,
+    });
+  }, [simError]);
 
   // Side panels start collapsed below lg.
   useEffect(() => {
@@ -145,7 +285,15 @@ export function LabWorkspace() {
           <BuilderToolbar {...b.toolbarProps} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {from && (
+          {room ? (
+            <PresenceBar
+              status={room.status}
+              peers={room.peers}
+              me={room.me}
+              room={room.room}
+              onInvite={() => setInviteOpen(true)}
+            />
+          ) : from ? (
             <Link
               href={lesson ? lessonHref(from) : "/learn"}
               className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-raised px-3 text-small font-medium text-ink transition-colors duration-150 hover:border-line-strong"
@@ -153,10 +301,19 @@ export function LabWorkspace() {
               <Icon name="chevron-left" />
               Back to lesson
             </Link>
-          )}
+          ) : null}
           <Button size="sm" icon="upload" onClick={() => setQasmOpen(true)}>
             Import QASM
           </Button>
+          <Button size="sm" icon="share" disabled={b.isEmpty} onClick={() => setShareOpen(true)}>
+            Share
+          </Button>
+          <ExportMenu circuit={b.quirk} qubits={b.circuit.qubits} disabled={b.isEmpty} />
+          {!room && (
+            <ButtonLink href="/lab/rooms" size="sm" icon="users">
+              Co-edit
+            </ButtonLink>
+          )}
           <Button size="sm" icon="message" disabled={b.isEmpty} onClick={() => openTutor({ mode: "explain" })}>
             Explain
           </Button>
@@ -191,8 +348,18 @@ export function LabWorkspace() {
           <ResizablePanel id="lab-centre" defaultSize={50} minSize={30} className="min-h-0 min-w-0">
             <ResizableGroup id="lab-v3-center" orientation="vertical">
               <ResizablePanel id="lab-canvas" defaultSize={65} minSize={25} className="min-h-0">
-                <div className="bg-graph h-full min-h-0 overflow-auto p-6">
-                  <CircuitGrid {...b.gridProps} />
+                <div data-ket-avoid className="relative h-full min-h-0">
+                  <div ref={gridRef} className="bg-graph h-full min-h-0 overflow-auto p-6">
+                    <CircuitGrid {...b.gridProps} />
+                    <CanvasNote circuit={b.circuit} error={b.view.error} />
+                  </div>
+                  {room && (
+                    <RemoteSelections
+                      containerRef={gridRef}
+                      peers={room.peers}
+                      revision={room.binding.revision}
+                    />
+                  )}
                 </div>
               </ResizablePanel>
               <ResizeHandle label="Resize code and run panel" />
@@ -221,7 +388,7 @@ export function LabWorkspace() {
                     hidden={bottomTab !== "code"}
                     className="min-h-0 flex-1 overflow-auto p-4"
                   >
-                    <ExportPanel circuit={b.quirk} qubits={b.circuit.qubits} isEmpty={b.isEmpty} onImport={b.load} />
+                    <ExportPanel circuit={b.quirk} qubits={b.circuit.qubits} isEmpty={b.isEmpty} />
                   </div>
                   <div
                     role="tabpanel"
@@ -254,6 +421,20 @@ export function LabWorkspace() {
       </div>
 
       <ImportQasmDialog open={qasmOpen} onClose={() => setQasmOpen(false)} onImport={b.load} />
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        payload={{ kind: "circuit", circuit: b.quirk }}
+        defaultTitle={room ? room.room.title : "Lab circuit"}
+      />
+      {room && (
+        <InviteDialog
+          open={inviteOpen}
+          onClose={() => setInviteOpen(false)}
+          roomId={room.roomId}
+          onLeft={() => router.push("/lab/rooms")}
+        />
+      )}
       <DragGhost drag={b.drag} />
       <p className="sr-only" aria-live="polite">
         {b.announcement}

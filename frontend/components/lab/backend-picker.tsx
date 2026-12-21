@@ -30,6 +30,9 @@ export function BackendPicker(props: BackendPickerProps) {
   const qbraid = items.find((b) => b.id === "qbraid");
   const showDevices = !!qbraid && qbraid.available && selected.includes("qbraid") && qbraid.devices.length > 0;
 
+  const noQbraidDevice =
+    !!qbraid && qbraid.available && selected.includes("qbraid") && qbraid.devices.length === 0;
+
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {props.mode === "single" ? (
@@ -90,6 +93,11 @@ export function BackendPicker(props: BackendPickerProps) {
             </option>
           ))}
         </Select>
+      )}
+      {noQbraidDevice && (
+        <p role="status" className="text-meta text-warning">
+          No qBraid simulator is available right now
+        </p>
       )}
     </div>
   );

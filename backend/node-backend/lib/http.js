@@ -4,6 +4,7 @@ const CODES = Object.freeze({
   INVALID_JSON: "INVALID_JSON",
   INVALID_REQUEST: "INVALID_REQUEST",
   UNAUTHORIZED: "UNAUTHORIZED",
+  AUTH_UNAVAILABLE: "AUTH_UNAVAILABLE",
   FORBIDDEN: "FORBIDDEN",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
@@ -30,6 +31,7 @@ const STATUS = Object.freeze({
   INVALID_JSON: 400,
   INVALID_REQUEST: 400,
   UNAUTHORIZED: 401,
+  AUTH_UNAVAILABLE: 503,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
@@ -73,10 +75,24 @@ class HttpError extends Error {
   }
 }
 
-/** Read at call time, never at module load. */
-function corsHeaders() {
+/** FRONTEND_ORIGIN may list several origins, comma-separated (e.g. localhost and a LAN address). */
+function allowedOrigins() {
+  return (process.env.FRONTEND_ORIGIN || "http://localhost:3000")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Read at call time, never at module load. Echoes the request's Origin when it is in the allowed
+ * list; otherwise the first allowed origin, so unknown origins still fail the browser's CORS check.
+ */
+function corsHeaders(req) {
+  const list = allowedOrigins();
+  const origin = req && req.headers ? req.headers.origin : undefined;
   return {
-    "Access-Control-Allow-Origin": process.env.FRONTEND_ORIGIN || "http://localhost:3000",
+    "Access-Control-Allow-Origin": origin && list.includes(origin) ? origin : list[0],
+    Vary: "Origin",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
   };
@@ -85,7 +101,7 @@ function corsHeaders() {
 function sendJson(res, status, body) {
   if (res.headersSent) return;
   res.writeHead(status, {
-    ...corsHeaders(),
+    ...corsHeaders(res.req),
     "Content-Type": "application/json; charset=utf-8",
   });
   res.end(JSON.stringify(body));

@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/client";
 import type { ClassAnalytics as ClassAnalyticsData } from "@/lib/api/types";
 import { useMe, useResource } from "@/lib/api/use-resource";
+import { buildCsv, memberName } from "./csv";
 
 type Member = ClassAnalyticsData["members"][number];
 
@@ -28,39 +29,6 @@ function formatDate(iso: string | null): string {
 
 function pct(v: number | null): string {
   return v === null ? "-" : `${Math.round(v * 100)}%`;
-}
-
-function memberName(m: Member): string {
-  return m.displayName?.trim() || "Unnamed learner";
-}
-
-function csvCell(v: string | number): string {
-  let s = String(v);
-  // Neutralise spreadsheet formula injection from learner-controlled names.
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function buildCsv(members: Member[]): string {
-  const header = [
-    "name",
-    "joined",
-    "last active",
-    "lessons completed",
-    "quiz average",
-    "challenges passed",
-    ...MODULES.map((m) => m.title),
-  ];
-  const rows = members.map((m) => [
-    memberName(m),
-    formatDate(m.joinedAt),
-    formatDate(m.lastActiveAt),
-    m.lessonsCompleted,
-    m.quizAverage === null ? "" : Math.round(m.quizAverage * 100) / 100,
-    m.challengesPassed,
-    ...MODULES.map((mod) => m.modules.find((x) => x.moduleId === mod.id)?.status ?? "not-started"),
-  ]);
-  return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
 }
 
 function NoAccess() {
@@ -102,10 +70,18 @@ function AnalyticsBody({ classId }: { classId: string }) {
     if (!removing) return;
     setBusy(true);
     try {
-      await api.classes.removeMember(classId, removing.userId);
-      toast({ title: "Member removed", description: memberName(removing), tone: "success" });
-      setRemoving(null);
-      res.reload();
+      const out = await api.classes.removeMember(classId, removing.userId);
+      if (out.removed) {
+        toast({ title: "Member removed", description: memberName(removing), tone: "success" });
+        setRemoving(null);
+        res.reload();
+      } else {
+        toast({
+          title: "Member was not removed",
+          description: "They may already have left. Reload the class and try again.",
+          tone: "error",
+        });
+      }
     } catch (e) {
       toast({ title: "Could not remove member", description: errorMessage(e), tone: "error" });
     } finally {
@@ -114,7 +90,7 @@ function AnalyticsBody({ classId }: { classId: string }) {
   }
 
   function exportCsv(data: ClassAnalyticsData) {
-    const blob = new Blob([buildCsv(data.members)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([buildCsv(data.members, MODULES)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -203,7 +179,7 @@ function AnalyticsBody({ classId }: { classId: string }) {
           {data.modules.map((m) => (
             <li
               key={m.moduleId}
-              className="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(96px,200px)] items-center gap-x-6 gap-y-1 px-4 py-2 md:grid-cols-[minmax(0,1fr)_200px_240px_80px]"
+              className="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(96px,200px)] items-center gap-x-6 gap-y-1 px-4 py-2 md:grid-cols-[minmax(0,1fr)_200px_240px_160px]"
             >
               <span className="text-body font-medium">{m.title}</span>
               <BarMeter
@@ -214,8 +190,15 @@ function AnalyticsBody({ classId }: { classId: string }) {
               <span className="font-mono tabular-nums text-meta text-ink-2 max-md:col-span-2">
                 {m.masteredCount}/{total} mastered, {m.inProgressCount} in progress
               </span>
-              <span className="font-mono tabular-nums text-meta text-ink-2 md:text-right max-md:col-span-2">
-                quiz {pct(m.avgQuizBest)}
+              <span className="flex items-center gap-2 max-md:col-span-2">
+                <BarMeter
+                  value={m.avgQuizBest ?? 0}
+                  max={1}
+                  label={`${m.title}: average best quiz score ${pct(m.avgQuizBest)}`}
+                />
+                <span className="w-24 shrink-0 text-right font-mono tabular-nums text-meta text-ink-2">
+                  quiz {pct(m.avgQuizBest)}
+                </span>
               </span>
             </li>
           ))}
@@ -271,6 +254,14 @@ function AnalyticsBody({ classId }: { classId: string }) {
             return { status, title: `${member ? memberName(member) : ""}: ${mod?.title ?? colId}` };
           }}
         />
+        <ol className="mt-3 grid gap-x-6 gap-y-1 text-small text-ink-2 sm:grid-cols-2 lg:grid-cols-3">
+          {MODULES.map((m, i) => (
+            <li key={m.id} className="flex gap-2">
+              <span className="w-6 shrink-0 text-right font-mono tabular-nums text-meta">{i + 1}</span>
+              <span>{m.title}</span>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <Dialog

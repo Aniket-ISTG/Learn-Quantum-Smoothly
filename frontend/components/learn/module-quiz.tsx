@@ -1,36 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { moduleById } from "@/content/curriculum";
 import type { ModuleId } from "@/content/types";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/client";
-import type { Question, QuizAnswers, QuizAttemptResult } from "@/lib/api/types";
+import type { QuizAnswers, QuizAttemptResult } from "@/lib/api/types";
 import { useResource } from "@/lib/api/use-resource";
+import { useConcepts } from "@/lib/concepts/use-concepts";
+import { emitKetEvent } from "@/lib/ket/events";
+import { QuestionField, isAnswered, toAnswer, type Draft } from "@/components/learn/question-field";
 import { PageHeader, ReadingPage } from "@/components/shell/page-header";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { ConceptChips } from "@/components/concepts/concept-chips";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
-import { Markdown } from "@/components/ui/markdown";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 
-type Draft = Record<string, string | string[]>;
-
-function isAnswered(q: Question, d: Draft): boolean {
-  const v = d[q.id];
-  if (q.type === "multi") return Array.isArray(v) && v.length > 0;
-  if (q.type === "numeric") return typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v));
-  return typeof v === "string" && v !== "";
-}
-
-function toAnswers(questions: Question[], d: Draft): QuizAnswers {
-  const out: QuizAnswers = {};
-  for (const q of questions) {
-    const v = d[q.id];
-    out[q.id] = q.type === "numeric" ? Number(v) : (v as string | string[]);
-  }
-  return out;
+function reviewLine(title: string, dueAt: string | null): string {
+  if (dueAt === null) return `${title} · no review needed`;
+  const days = Math.max(1, Math.ceil((new Date(dueAt).getTime() - Date.now()) / 86_400_000));
+  return `${title} · review in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
@@ -39,7 +30,11 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
   const quiz = useResource(`quiz:${moduleId}`, () => api.quizzes.get(moduleId), {
     isEmpty: (d) => d.quiz.questions.length === 0,
   });
-  const [draft, setDraft] = useState<Draft>({});
+  const router = useRouter();
+  const { byId: concepts } = useConcepts();
+  const [draft, setDraft] = useState<Record<string, Draft>>({});
+  const [practising, setPractising] = useState(false);
+  const [practiceNote, setPracticeNote] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; unauthorized: boolean } | null>(null);
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
@@ -64,19 +59,22 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
 
   if (quiz.status === "idle" || quiz.status === "loading") {
     return (
-      <ReadingPage className="max-w-[720px]">
+      <ReadingPage>
+      <div className="mx-auto w-full max-w-[720px]">
         {header}
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading quiz">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-32 w-full" />
           ))}
         </div>
-      </ReadingPage>
+      </div>
+    </ReadingPage>
     );
   }
   if (quiz.status === "error") {
     return (
-      <ReadingPage className="max-w-[720px]">
+      <ReadingPage>
+      <div className="mx-auto w-full max-w-[720px]">
         {header}
         <ErrorState
           title="Could not load the quiz"
@@ -85,12 +83,14 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
           onRetry={quiz.reload}
           action={quiz.error?.status === 401 ? signIn : undefined}
         />
-      </ReadingPage>
+      </div>
+    </ReadingPage>
     );
   }
   if (quiz.status === "empty" || !quiz.data) {
     return (
-      <ReadingPage className="max-w-[720px]">
+      <ReadingPage>
+      <div className="mx-auto w-full max-w-[720px]">
         {header}
         <EmptyState
           icon={<Icon name="book" size={20} />}
@@ -98,19 +98,23 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
           description="This module's quiz has no questions."
           action={back}
         />
-      </ReadingPage>
+      </div>
+    </ReadingPage>
     );
   }
 
   const questions = quiz.data.quiz.questions;
-  const allAnswered = questions.every((q) => isAnswered(q, draft));
+  const allAnswered = questions.every((q) => isAnswered(q, draft[q.id]));
   const byId = new Map(result?.results.map((r) => [r.questionId, r]));
 
   async function submit() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      setResult(await api.quizzes.attempt(moduleId, toAnswers(questions, draft)));
+      const answers: QuizAnswers = {};
+      for (const q of questions) answers[q.id] = toAnswer(q, draft[q.id]);
+      setResult(await api.quizzes.attempt(moduleId, answers));
+      emitKetEvent({ type: "activity", kind: "quiz" });
     } catch (e) {
       const status = (e as { status?: number }).status;
       setSubmitError({ message: errorMessage(e), unauthorized: status === 401 });
@@ -123,10 +127,31 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
     setResult(null);
     setDraft({});
     setSubmitError(null);
+    setPracticeNote(null);
   }
 
+  async function practise() {
+    if (!result) return;
+    setPractising(true);
+    setPracticeNote(null);
+    try {
+      const { set } = await api.practice.create({ source: "mistakes", attemptId: result.attemptId });
+      if (set) router.push(`/practice/${encodeURIComponent(set.id)}`);
+      else setPracticeNote("Nothing to practise");
+    } catch (e) {
+      setPracticeNote(errorMessage(e));
+    } finally {
+      setPractising(false);
+    }
+  }
+
+  const title = (id: string) => concepts.get(id)?.title ?? id;
+  const missed = result?.missedConcepts ?? [];
+  const review = result?.review ?? [];
+
   return (
-    <ReadingPage className="max-w-[720px]">
+    <ReadingPage>
+      <div className="mx-auto w-full max-w-[720px]">
       {header}
       {result && (
         <Card className="mb-6 flex flex-wrap items-center justify-between gap-4" role="status">
@@ -145,76 +170,49 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
           </div>
         </Card>
       )}
+      {result && (
+        <Card className="mb-6 flex flex-col gap-3">
+          {missed.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-small text-ink-2">You missed: {missed.map(title).join(", ")}</p>
+              <ConceptChips ids={missed} />
+            </div>
+          )}
+          {review.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {review.map((r) => (
+                <li key={r.conceptId} className="text-small tabular-nums text-ink-2">
+                  {reviewLine(title(r.conceptId), r.dueAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="primary" loading={practising} disabled={practising} onClick={practise}>
+              Practice from mistakes
+            </Button>
+            {practiceNote && (
+              <span className="text-small text-ink-2" role="status">
+                {practiceNote}
+              </span>
+            )}
+          </div>
+        </Card>
+      )}
       <ol className="flex flex-col gap-4">
-        {questions.map((q, i) => {
-          const r = byId.get(q.id);
-          const locked = result !== null;
-          const val = draft[q.id];
-          return (
-            <li key={q.id}>
-              <Card>
-                <fieldset disabled={locked} className="min-w-0">
-                  <legend className="mb-3 flex w-full items-start gap-3">
-                    <span className="font-mono text-small tabular-nums text-ink-3">{i + 1}.</span>
-                    <Markdown className="min-w-0 flex-1">{q.prompt}</Markdown>
-                  </legend>
-                  {q.type === "numeric" ? (
-                    <Input
-                      type="number"
-                      step="any"
-                      inputMode="decimal"
-                      aria-label={`Answer for question ${i + 1}`}
-                      value={typeof val === "string" ? val : ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, [q.id]: e.target.value }))}
-                    />
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      {(q.choices ?? []).map((c) => {
-                        const multi = q.type === "multi";
-                        const checked = multi
-                          ? Array.isArray(val) && val.includes(c.id)
-                          : val === c.id;
-                        return (
-                          <label
-                            key={c.id}
-                            className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md border border-line bg-card px-3 py-1.5 text-body text-ink transition-colors duration-150 ease-out hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
-                          >
-                            <input
-                              type={multi ? "checkbox" : "radio"}
-                              name={q.id}
-                              value={c.id}
-                              checked={checked}
-                              className="shrink-0 accent-[var(--color-accent)]"
-                              onChange={() =>
-                                setDraft((d) => {
-                                  if (!multi) return { ...d, [q.id]: c.id };
-                                  const cur = Array.isArray(d[q.id]) ? (d[q.id] as string[]) : [];
-                                  return {
-                                    ...d,
-                                    [q.id]: cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id],
-                                  };
-                                })
-                              }
-                            />
-                            <Markdown className="min-w-0 flex-1">{c.text}</Markdown>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-                </fieldset>
-                {r && (
-                  <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
-                    <p className={r.correct ? "text-small font-medium text-positive" : "text-small font-medium text-negative"}>
-                      {r.correct ? "Correct" : "Incorrect"}
-                    </p>
-                    {r.explanation && <Markdown>{r.explanation}</Markdown>}
-                  </div>
-                )}
-              </Card>
-            </li>
-          );
-        })}
+        {questions.map((q, i) => (
+          <li key={q.id}>
+            <QuestionField
+              index={i}
+              name={q.id}
+              question={q}
+              value={draft[q.id]}
+              onChange={(v) => setDraft((d) => ({ ...d, [q.id]: v }))}
+              result={byId.get(q.id) ?? null}
+              disabled={result !== null}
+            />
+          </li>
+        ))}
       </ol>
       {!result && (
         <div className="mt-6 flex flex-col gap-3">
@@ -233,6 +231,7 @@ export function ModuleQuiz({ moduleId }: { moduleId: ModuleId }) {
           </div>
         </div>
       )}
+    </div>
     </ReadingPage>
   );
 }

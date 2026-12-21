@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/states";
@@ -7,6 +8,7 @@ import { Stat } from "@/components/ui/stat";
 import { MyClassesCard } from "@/components/dashboard/my-classes-card";
 import { RecommendationsCard } from "@/components/dashboard/recommendations-card";
 import { ModuleGrid } from "@/components/dashboard/module-grid";
+import { ReviewQueue } from "@/components/dashboard/review-queue";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/client";
@@ -97,19 +99,37 @@ export function DashboardView() {
     (progress.data?.lessons ?? []).filter((l) => l.status === "completed").map((l) => l.lessonId),
   );
 
+  const challengeTitles: Record<string, string> = {};
+  for (const c of challenges.data?.challenges ?? []) challengeTitles[c.id] = c.title;
+
   let continueCard;
   if (d.nextModule === null) {
     continueCard = <p className="text-body text-ink">All modules mastered</p>;
+  } else if (progress.status === "idle" || progress.status === "loading") {
+    continueCard = (
+      <div role="status" aria-busy="true" className="flex flex-col gap-2">
+        <span className="sr-only">Finding your next lesson</span>
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-5 w-64" />
+      </div>
+    );
   } else {
     const mod = moduleById(d.nextModule);
-    const next = lessonsOfModule(d.nextModule).find((l) => !doneIds.has(l.id));
+    const next = progress.data ? lessonsOfModule(d.nextModule).find((l) => !doneIds.has(l.id)) : undefined;
+    const known = progress.data !== null;
     continueCard = (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-small text-ink-2">{mod?.title ?? d.nextModule}</p>
-          <p className="text-body font-medium text-ink">{next ? next.title : "Module quiz"}</p>
+          <p className="text-body font-medium text-ink">
+            {!known ? "Continue this module" : next ? next.title : "Module quiz"}
+          </p>
         </div>
-        <ButtonLink href={next ? lessonHref(next.id) : `/learn/${d.nextModule}`}>Continue</ButtonLink>
+        <ButtonLink
+          href={next ? lessonHref(next.id) : known ? `/learn/${d.nextModule}/quiz` : `/learn/${d.nextModule}`}
+        >
+          Continue
+        </ButtonLink>
       </div>
     );
   }
@@ -137,6 +157,18 @@ export function DashboardView() {
 
       <Card className="p-4">{continueCard}</Card>
 
+      <p className="flex items-center gap-2 text-small text-ink-2">
+        <Link href="/skills" className="text-accent-ink underline transition-colors duration-150 ease-out hover:text-ink">
+          Skill map
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/plan" className="text-accent-ink underline transition-colors duration-150 ease-out hover:text-ink">
+          Study plan
+        </Link>
+      </p>
+
+      <ReviewQueue />
+
       <section aria-labelledby="mastery-h" className="flex flex-col gap-2">
         <h2 id="mastery-h" className="text-sub font-medium text-ink">
           Module mastery
@@ -145,7 +177,7 @@ export function DashboardView() {
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
-        <RecentActivity items={d.recent} />
+        <RecentActivity items={d.recent} challengeTitles={challengeTitles} />
         <div className="flex flex-col gap-6">
           <RecommendationsCard />
           <MyClassesCard />

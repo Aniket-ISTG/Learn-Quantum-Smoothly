@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const { createRouter, matchRoute, rateLimit, requireStore } = require("../lib/router");
+const { createRouter, matchRoute, rateLimit, requireStore, resetAuthFailures } = require("../lib/router");
 const { HttpError, CODES, STATUS } = require("../lib/http");
 const { CircuitError } = require("../circuit/errors");
 const types = require("../lib/types");
@@ -180,7 +180,59 @@ test("constants", () => {
   assert.ok(!types.LESSON_ID_RE.test("grover/Bad_Slug"));
   assert.ok(!types.LESSON_ID_RE.test("grover/" + "a".repeat(120)));
   assert.equal(types.LIMITS.maxShots, 8192);
-  assert.equal(types.GRADER_VERSION, "2026-12-10.1");
+  assert.equal(types.GRADER_VERSION, "2026-12-11.1");
   assert.equal(STATUS.RATE_LIMITED, 429);
   assert.equal(CODES.TIMEOUT, "TIMEOUT");
+});
+
+test("a handler that returns nothing and writes nothing gets 500 INTERNAL and is logged with its path", async (t) => {
+  const routes = [
+    { method: "GET", path: "/t/silent", auth: "none", handler: async () => {} },
+    { method: "GET", path: "/t/self", auth: "none", handler: async ({ req }) => { req.res.writeHead(204); req.res.end(); } },
+  ];
+  const router = createRouter(routes, {});
+  const server = http.createServer(async (req, res) => { req.res = res; await router(req, res); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise((r) => server.close(r)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const logged = [];
+  const orig = console.error;
+  console.error = (...a) => logged.push(a.join(" "));
+  try {
+    const r = await fetch(base + "/t/silent");
+    assert.equal(r.status, 500);
+    assert.equal((await r.json()).code, "INTERNAL");
+    assert.ok(logged.some((l) => l.includes("/t/silent")));
+    assert.equal((await fetch(base + "/t/self")).status, 204);
+  } finally {
+    console.error = orig;
+  }
+});
+
+test("failed-auth throttle: 30 per minute per IP, then 429 before authenticate; 503 does not count", async (t) => {
+  resetAuthFailures();
+  t.after(resetAuthFailures);
+  let calls = 0;
+  let mode = "reject";
+  const deps = {
+    authenticate: async () => {
+      calls++;
+      if (mode === "outage") throw new HttpError(CODES.AUTH_UNAVAILABLE, "down");
+      return null;
+    },
+  };
+  const s = await serve(deps);
+  t.after(s.close);
+  const bearer = { authorization: "Bearer junk" };
+  mode = "outage";
+  for (let i = 0; i < 35; i++) assert.equal((await fetch(s.base + "/t/user", { headers: bearer })).status, 503);
+  mode = "reject";
+  for (let i = 0; i < 30; i++) assert.equal((await fetch(s.base + "/t/user", { headers: bearer })).status, 401);
+  const before = calls;
+  const r = await fetch(s.base + "/t/user", { headers: bearer });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).code, "RATE_LIMITED");
+  assert.equal(calls, before);
+  // no bearer token: not throttled by this limiter
+  assert.equal((await fetch(s.base + "/t/user")).status, 401);
 });

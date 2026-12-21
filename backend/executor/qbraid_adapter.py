@@ -1,4 +1,5 @@
 """qBraid adapter: free simulators only. No qbraid or pydantic import at module load."""
+import threading
 import time
 
 from contract import ExecError
@@ -52,6 +53,7 @@ class QbraidAdapter:
         self._devices_at = 0.0
         self._day = None
         self._used = 0
+        self._lock = threading.Lock()
 
     # -- helpers ---------------------------------------------------------
     def _scrub(self, text):
@@ -100,12 +102,21 @@ class QbraidAdapter:
                            for d in devices]
         return base
 
-    def _check_quota(self):
-        day = int(self._clock() // 86400)
-        if day != self._day:
-            self._day, self._used = day, 0
-        if self._used >= self._cap:
-            raise ExecError("QUOTA_EXCEEDED", "qBraid daily job cap reached")
+    def _reserve(self):
+        """Check the day's cap and take a slot in one critical section. Returns the day."""
+        with self._lock:
+            day = int(self._clock() // 86400)
+            if day != self._day:
+                self._day, self._used = day, 0
+            if self._used >= self._cap:
+                raise ExecError("QUOTA_EXCEEDED", "qBraid daily job cap reached")
+            self._used += 1
+            return day
+
+    def _release(self, day):
+        with self._lock:
+            if day == self._day and self._used > 0:
+                self._used -= 1
 
     def run(self, qasm, shots, device_id):
         if not self._key:
@@ -120,12 +131,15 @@ class QbraidAdapter:
                             "could not confirm zero cost: " + type(e).__name__)
         if cost is None or cost != 0:
             raise ExecError("DEVICE_NOT_ALLOWED", "device cost estimate is not zero")
-        self._check_quota()
+        day = self._reserve()
         started = self._clock()
         job = None
         try:
-            job = device.run(qasm, shots=shots)
-            self._used += 1
+            try:
+                job = device.run(qasm, shots=shots)
+            except BaseException:
+                self._release(day)
+                raise
             job.wait_for_final_state(timeout=_WAIT_TIMEOUT, poll_interval=_POLL)
             counts = dict(job.result().data.get_counts())
         except ExecError:

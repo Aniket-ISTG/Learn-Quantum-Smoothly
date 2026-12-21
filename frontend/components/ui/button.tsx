@@ -67,7 +67,7 @@ export function IconButton({
   icon,
   label,
   size = "md",
-  active = false,
+  active,
   className,
   type = "button",
   ...rest
@@ -82,7 +82,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      aria-pressed={active || undefined}
+      aria-pressed={typeof active === "boolean" ? active : undefined}
       className={cn(
         BASE,
         SQUARE[size],

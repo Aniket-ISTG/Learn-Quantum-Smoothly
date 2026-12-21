@@ -184,11 +184,14 @@ export function TutorThread({
   hasCircuit,
   prompts: customPrompts,
   intro = "Ask about gates, circuits or algorithms",
+  assistantName,
 }: {
   chat: TutorChat;
   hasCircuit: boolean;
   prompts?: string[];
   intro?: string;
+  /** Names the assistant in the log label and the waiting line; unset keeps the old "Tutor" wording. */
+  assistantName?: string;
 }) {
   const { messages, loading, error } = chat;
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -220,7 +223,7 @@ export function TutorThread({
   }
 
   return (
-    <div className="flex flex-col gap-3 p-4" role="log" aria-live="polite" aria-label="Tutor conversation">
+    <div className="flex flex-col gap-3 p-4" role="log" aria-live="polite" aria-label={`${assistantName ?? "Tutor"} conversation`}>
       {messages.map((m, i) => {
         const streaming = loading && i === messages.length - 1 && m.role === "assistant";
         return (
@@ -235,7 +238,7 @@ export function TutorThread({
                 m.content ? (
                   <Markdown className="text-small">{normalizeAiContent(m.content)}</Markdown>
                 ) : streaming ? (
-                  <span className="text-small text-ink-2">Thinking</span>
+                  <span className="text-small text-ink-2">{assistantName ? `${assistantName} is thinking` : "Thinking"}</span>
                 ) : null
               ) : (
                 <p className="whitespace-pre-wrap text-small">{m.content}</p>

@@ -1,9 +1,18 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import {
+  closeKet,
+  getKetState,
+  openKet,
+  subscribeKet,
+  toggleKet,
+  type KetMode,
+  type KetState,
+} from "../ket/store";
 import type { Framework, LessonId, ModuleId, CodeRunResult } from "../api/types";
 
-export type TutorMode = "chat" | "explain" | "debug" | "optimize" | "recommend";
+export type TutorMode = Exclude<KetMode, "today">;
 
 export interface TutorPageContext {
   lesson?: { id: LessonId; title: string; moduleId: ModuleId };
@@ -57,7 +66,7 @@ export function useTutorContext(): TutorPageContext {
   );
 }
 
-// ---- dock ----
+// ---- dock (delegates to the Ket store) ----
 
 interface DockState {
   open: boolean;
@@ -65,47 +74,38 @@ interface DockState {
 }
 
 const CLOSED: DockState = { open: false, request: null };
-let dock: DockState = CLOSED;
-let nonce = 0;
-const dockListeners = new Set<() => void>();
+let lastKet: KetState | null = null;
+let lastDock: DockState = CLOSED;
 
-function emitDock(next: DockState): void {
-  dock = next;
-  dockListeners.forEach((l) => l());
+function dockSnapshot(): DockState {
+  const ket = getKetState();
+  if (ket === lastKet) return lastDock;
+  lastKet = ket;
+  const r = ket.request;
+  const request =
+    r && r.target === "panel" && r.mode !== "today"
+      ? { mode: r.mode, prompt: r.prompt, nonce: r.nonce }
+      : null;
+  if (lastDock.open === ket.open && lastDock.request?.nonce === request?.nonce) {
+    return lastDock;
+  }
+  lastDock = { open: ket.open, request };
+  return lastDock;
 }
 
 export function openTutor(req?: { mode?: TutorMode; prompt?: string }): void {
-  if (req) {
-    nonce += 1;
-    emitDock({
-      open: true,
-      request: { mode: req.mode ?? "chat", prompt: req.prompt, nonce },
-    });
-  } else {
-    emitDock({ open: true, request: dock.request });
-  }
+  openKet(req);
 }
 
 export function closeTutor(): void {
-  if (dock.open) emitDock({ ...dock, open: false });
+  closeKet();
 }
 
 export function toggleTutor(): void {
-  if (dock.open) closeTutor();
-  else openTutor();
+  toggleKet();
 }
 
-function subscribeDock(l: () => void): () => void {
-  dockListeners.add(l);
-  return () => {
-    dockListeners.delete(l);
-  };
+export function useKetDock(): DockState {
+  return useSyncExternalStore(subscribeKet, dockSnapshot, () => CLOSED);
 }
 
-export function useTutorDock(): DockState {
-  return useSyncExternalStore(
-    subscribeDock,
-    () => dock,
-    () => CLOSED,
-  );
-}

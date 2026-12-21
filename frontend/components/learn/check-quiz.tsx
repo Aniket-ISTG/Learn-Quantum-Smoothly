@@ -2,10 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CheckQuestion } from "@/content/types";
+import { emitKetEvent } from "@/lib/ket/events";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/ui/markdown";
 
-export function CheckQuiz({ questions, onAllCorrect }: { questions: CheckQuestion[]; onAllCorrect(): void }) {
+export function CheckQuiz({
+  questions,
+  onAllCorrect,
+  lessonId,
+}: {
+  questions: CheckQuestion[];
+  onAllCorrect(): void;
+  lessonId?: string;
+}) {
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
   const fired = useRef(false);
@@ -34,7 +43,13 @@ export function CheckQuiz({ questions, onAllCorrect }: { questions: CheckQuestio
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (allAnswered) setChecked(true);
+        if (!allAnswered) return;
+        setChecked(true);
+        if (lessonId) {
+          for (const q of questions) {
+            if (picked[q.id] !== q.answer) emitKetEvent({ type: "check-wrong", questionKey: `${lessonId}/${q.id}` });
+          }
+        }
       }}
     >
       {questions.map((q, qi) => {

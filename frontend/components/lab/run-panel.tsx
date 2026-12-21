@@ -26,6 +26,7 @@ type Outcome = { key: string } & (
   | { kind: "compare"; data: CompareResponse }
 );
 
+const DEFAULT_COMPARE: BackendId[] = ["aer", "pennylane"];
 const UNREACHABLE = new Set(["EXECUTOR_UNAVAILABLE", "EXECUTOR_NOT_CONFIGURED"]);
 
 function valuesOf(r: CircuitRunResult): Record<string, number> {
@@ -53,7 +54,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
   const [shots, setShots] = useState("1024");
   const [seed, setSeed] = useState("");
   const [backend, setBackend] = useState<BackendId>("aer");
-  const [multi, setMulti] = useState<BackendId[]>(["aer", "pennylane"]);
+  const [picked, setPicked] = useState<BackendId[] | null>(null);
   const [deviceId, setDeviceId] = useState("");
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -69,6 +70,11 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
   }, [busy]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  const availableIds = new Set(
+    (backends.data?.backends ?? []).filter((b) => b.available).map((b) => b.id),
+  );
+  const multi = (picked ?? DEFAULT_COMPARE).filter((id) => availableIds.has(id));
 
   const shotsN = Number(shots);
   const shotsOk = Number.isInteger(shotsN) && shotsN >= 1 && shotsN <= 8192;
@@ -127,8 +133,10 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
         setError({ message: errorMessage(e), code });
       }
     } finally {
-      if (abortRef.current === ctrl) abortRef.current = null;
-      setBusy(false);
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -147,7 +155,15 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
     outcome?.kind === "compare" ? outcome.data.results.flatMap((r) => (r.ok ? [] : [r])) : [];
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
+    <div
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && canGo) {
+          e.preventDefault();
+          void go();
+        }
+      }}
+    >
       {unreachable && (
         <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-warning/45 px-4 py-3 text-small">
           <span className="flex items-center gap-2 text-warning">
@@ -174,7 +190,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
           mode={mode === "run" ? "single" : "multi"}
           value={mode === "run" ? backend : multi}
           onChange={((v: BackendId | BackendId[]) => {
-            if (Array.isArray(v)) setMulti(v.slice(0, 4));
+            if (Array.isArray(v)) setPicked(v.slice(0, 4));
             else setBackend(v);
           }) as never}
           deviceId={deviceId}
@@ -206,7 +222,7 @@ export function RunPanel({ circuit, qubits, isEmpty }: RunPanelProps) {
       </div>
 
       {error && !UNREACHABLE.has(error.code) && (
-        <ErrorState message={error.message} code={error.code} onRetry={canGo ? go : undefined} />
+        <ErrorState message={error.message} code={error.code} onRetry={canGo && error.code !== "QUOTA_EXCEEDED" ? go : undefined} />
       )}
 
       {!outcome && !error && !busy && (

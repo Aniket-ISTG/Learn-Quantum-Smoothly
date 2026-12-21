@@ -1,19 +1,27 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { MODULE_IDS, MODULES } = require("../lib/types");
+const { MODULE_IDS, MODULES, FRAMEWORKS, ENTRIES, CHECK_TYPES: TYPE_CHECK_TYPES } = require("../lib/types");
 const { simulateCircuit } = require("../circuit");
+const { isConceptId, conceptById } = require("./../content/concepts");
+const { runCheck } = require("../grading/checks");
+const { maxCut, qaoaReference, groundEnergy, minimizeAnsatz, gradeValues } = require("../grading/variational");
 const { QUIZZES } = require("../content/quizzes");
 const { CHALLENGES } = require("../content/challenges");
 
 const KET_CHARS = /[⟨⟩〈〉〈〉]/; // raw Unicode bra/ket brackets
 const QUESTION_TYPES = ["single", "multi", "numeric"];
-const CHECK_TYPES = ["state", "unitary", "distribution", "outcome"];
+const CHECK_TYPES = TYPE_CHECK_TYPES;
 const DIFFICULTIES = ["intro", "core", "stretch"];
 const CHALLENGE_IDS = [
   "prepare-minus", "z-from-hx", "uniform-3", "bell-phi-plus", "quarter-one",
-  "dj-mask", "bv-secret", "grover-2q", "qft-3", "qpe-t",
+  "dj-mask", "bv-secret", "grover-2q", "qft-3", "qpe-t", "qaoa-maxcut", "vqe-two-qubit",
 ];
-const PARAM_CHALLENGES = ["dj-mask", "bv-secret", "grover-2q"];
+const PARAM_CHALLENGES = ["dj-mask", "bv-secret", "grover-2q", "qpe-t", "qaoa-maxcut", "vqe-two-qubit"];
+const ORACLE_CHALLENGES = ["dj-mask", "bv-secret", "grover-2q", "qpe-t"];
+const VALUES_CHALLENGES = ["qaoa-maxcut", "vqe-two-qubit"];
+const ALL_FRAMEWORKS = ["qiskit", "cirq", "pennylane"];
+const byId = (id) => CHALLENGES.find((c) => c.id === id);
+const buildOnly = () => CHALLENGES.filter((c) => c.entry === "build");
 
 const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
 const noKets = (text, where) => assert.ok(!KET_CHARS.test(text), `raw Unicode ket in ${where}`);
@@ -87,9 +95,9 @@ test("QUIZZES: the answer key is not trivially positional", () => {
 
 // ---------- challenges ----------
 
-test("CHALLENGES: the ten challenges from the plan, ids unique, moduleIds valid", () => {
+test("CHALLENGES: the twelve challenges from the plan, ids unique, moduleIds valid", () => {
   assert.ok(Array.isArray(CHALLENGES));
-  assert.equal(CHALLENGES.length, 10);
+  assert.equal(CHALLENGES.length, 12);
   assert.deepEqual(CHALLENGES.map((c) => c.id).sort(), [...CHALLENGE_IDS].sort());
   assert.equal(new Set(CHALLENGES.map((c) => c.id)).size, CHALLENGES.length);
   for (const ch of CHALLENGES) {
@@ -100,12 +108,13 @@ test("CHALLENGES: the ten challenges from the plan, ids unique, moduleIds valid"
     "prepare-minus": "qubits", "z-from-hx": "gates", "uniform-3": "superposition",
     "bell-phi-plus": "entanglement", "quarter-one": "measurement", "dj-mask": "deutsch-jozsa",
     "bv-secret": "bernstein-vazirani", "grover-2q": "grover", "qft-3": "qft", "qpe-t": "qpe",
+    "qaoa-maxcut": "qaoa", "vqe-two-qubit": "vqe",
   };
   for (const [id, mod] of Object.entries(expectModule)) assert.equal(byId[id].moduleId, mod, id);
   const expectCheck = {
     "prepare-minus": "state", "z-from-hx": "unitary", "uniform-3": "state", "bell-phi-plus": "state",
     "quarter-one": "distribution", "dj-mask": "outcome", "bv-secret": "outcome", "grover-2q": "outcome",
-    "qft-3": "unitary", "qpe-t": "outcome",
+    "qft-3": "unitary", "qpe-t": "outcome", "qaoa-maxcut": "expected_cut", "vqe-two-qubit": "energy",
   };
   for (const [id, type] of Object.entries(expectCheck)) assert.equal(byId[id].checkType, type, id);
 });
@@ -129,8 +138,8 @@ test("CHALLENGES: every challenge has the declared fields", () => {
     assert.ok(ch.starter.circuit === null || Array.isArray(ch.starter.circuit.cols), `${where} starter.circuit`);
     assert.ok(ch.starter.code === null || typeof ch.starter.code === "string", `${where} starter.code`);
     if (ch.kinds.includes("code")) {
-      assert.match(ch.starter.code, /def build\(/, `${where} starter code defines build`);
-      assert.match(ch.starter.code, /QuantumCircuit/, `${where} starter code builds a QuantumCircuit`);
+      assert.match(ch.starter.code, new RegExp(`def ${ch.function}\\(`), `${where} starter code defines ${ch.function}`);
+      if (ch.entry === "build") assert.match(ch.starter.code, /QuantumCircuit/, `${where} starter code builds a QuantumCircuit`);
     }
     if (ch.kinds.includes("circuit")) assert.ok(ch.starter.circuit, `${where} needs a circuit starter`);
     assert.equal(typeof ch.expected, ch.checkType === "outcome" ? "function" : "undefined", `${where} expected`);
@@ -160,9 +169,39 @@ test("CHALLENGES: starters and prompts do not leak hidden-case params or the sol
       for (const [k, v] of Object.entries(c.params)) {
         if (typeof v === "string" && v.length >= 3) {
           assert.ok(!ch.prompt.includes(v) || ch.cases.find((x) => x.visible).params[k] === v, `${ch.id} prompt leaks ${k}=${v}`);
-          assert.ok(!(ch.starter.code || "").includes(`"${v}"`), `${ch.id} starter leaks ${k}`);
+          for (const [fw, code] of Object.entries(ch.starter.codeByFramework)) {
+            assert.ok(!code.includes(`"${v}"`), `${ch.id} ${fw} starter leaks ${k}`);
+          }
         }
       }
+    }
+  }
+});
+
+test("CHALLENGES: concepts, frameworks, entry and function are declared on every challenge", () => {
+  for (const ch of CHALLENGES) {
+    assert.ok(Array.isArray(ch.concepts) && ch.concepts.length >= 1 && ch.concepts.length <= 3, `${ch.id} concepts`);
+    assert.equal(new Set(ch.concepts).size, ch.concepts.length, `${ch.id} duplicate concepts`);
+    for (const id of ch.concepts) assert.ok(isConceptId(id), `${ch.id} unknown concept ${id}`);
+    assert.ok(ch.concepts.some((id) => conceptById(id).moduleId === ch.moduleId), `${ch.id} has no concept from its own module`);
+    assert.deepEqual([...ch.frameworks].sort(), [...ALL_FRAMEWORKS].sort(), `${ch.id} frameworks`);
+    assert.ok(ch.frameworks.every((f) => FRAMEWORKS.includes(f)), `${ch.id} framework ids`);
+    assert.ok(ENTRIES.includes(ch.entry), `${ch.id} entry`);
+    assert.match(ch.function, /^[A-Za-z_][A-Za-z0-9_]{0,31}$/, `${ch.id} function`);
+    assert.equal(ch.function, ch.entry === "build" ? "build" : ch.function);
+  }
+});
+
+test("CHALLENGES: a starter exists for every framework and declares the entry function", () => {
+  const marker = { qiskit: /QuantumCircuit/, cirq: /import cirq/, pennylane: /import pennylane as qml/ };
+  for (const ch of CHALLENGES) {
+    const by = ch.starter.codeByFramework;
+    assert.deepEqual(Object.keys(by).sort(), [...ch.frameworks].sort(), `${ch.id} codeByFramework keys`);
+    assert.equal(ch.starter.code, by.qiskit, `${ch.id} starter.code is the Qiskit text`);
+    for (const fw of ch.frameworks) {
+      assert.ok(isNonEmptyString(by[fw]), `${ch.id}/${fw} starter`);
+      assert.match(by[fw], new RegExp(`def ${ch.function}\\(`), `${ch.id}/${fw} defines ${ch.function}`);
+      if (ch.entry === "build") assert.match(by[fw], marker[fw], `${ch.id}/${fw} starter imports its framework`);
     }
   }
 });
@@ -180,7 +219,7 @@ function sim(circuit, qubits) {
 }
 
 test("CHALLENGES: every solution(params) simulates with the declared qubit count", () => {
-  for (const ch of CHALLENGES) {
+  for (const ch of buildOnly()) {
     for (const c of ch.cases) {
       const n = declaredQubits(ch, c.params);
       const circuit = ch.solution(c.params);
@@ -193,7 +232,7 @@ test("CHALLENGES: every solution(params) simulates with the declared qubit count
 });
 
 test("CHALLENGES: solutions are fresh objects (no shared mutable state)", () => {
-  for (const ch of CHALLENGES) {
+  for (const ch of buildOnly()) {
     const params = ch.cases[0].params;
     const a = ch.solution(params);
     a.cols.push(["H"]);
@@ -210,7 +249,7 @@ function forbiddenHit(id, forbidden) {
 
 test("CHALLENGES: solutions respect forbiddenGates and maxGates", () => {
   const NOT_COUNTED = new Set(["•", "◦", "Measure", "Bloch", "Chance", "Density", "…"]);
-  for (const ch of CHALLENGES) {
+  for (const ch of buildOnly()) {
     for (const c of ch.cases) {
       let gates = 0;
       for (const col of ch.solution(c.params).cols) {
@@ -412,18 +451,20 @@ test("qft-3: the unitary check is not satisfied by the identity or by a wrong ga
   assert.ok(maxDiffUpToPhase(ref, unitaryOf(noSwap, 3)) > 0.1, "dropping the final swap must fail");
 });
 
-test("qpe-t: 4 qubits, outcome 001 on wires 0-2", () => {
-  const ch = CHALLENGES.find((c) => c.id === "qpe-t");
-  assert.equal(ch.qubits({}), 4);
-  assert.deepEqual(ch.check({}).wires, [0, 1, 2]);
-  assert.equal(ch.expected({}), "001");
+test("qpe-t: 4 qubits, the counting register reads eighths on wires 0-2 (visible 001)", () => {
+  const ch = byId("qpe-t");
+  const vis = ch.cases.find((c) => c.visible).params;
+  assert.equal(ch.qubits(vis), 4);
+  assert.deepEqual(ch.check(vis).wires, [0, 1, 2]);
+  assert.equal(ch.expected(vis), "001");
+  assert.deepEqual(ch.circuitVariants.map((v) => ch.expected(v.params)).sort(), ["011", "101"]);
 });
 
 test("param challenges: qubit count follows params and hidden cases differ from the visible one", () => {
   const dj = CHALLENGES.find((c) => c.id === "dj-mask");
   assert.equal(dj.qubits({ n: 3, mask: 5 }), 4);
   const bv = CHALLENGES.find((c) => c.id === "bv-secret");
-  assert.equal(bv.qubits({ secret: "1101" }), 5);
+  assert.equal(bv.qubits({ n: 4, secret: "1101" }), 5);
   assert.equal(bv.expected({ secret: "0110" }), "0110");
   const gr = CHALLENGES.find((c) => c.id === "grover-2q");
   assert.equal(gr.qubits({ marked: 2 }), 2);
@@ -432,5 +473,286 @@ test("param challenges: qubit count follows params and hidden cases differ from 
     const ch = CHALLENGES.find((c) => c.id === id);
     const seen = new Set(ch.cases.map((c) => JSON.stringify(c.params)));
     assert.equal(seen.size, ch.cases.length, `${id} has duplicate param sets`);
+  }
+});
+
+// ---------- oracle challenges (grader-owned oracle, circuit variants) ----------
+
+const QUIRK_ONE_QUBIT = { h: "H", x: "X", y: "Y", z: "Z", s: "Z^½", sdg: "Z^-½", t: "Z^¼", tdg: "Z^-¼" };
+
+/** OpSpec[] -> Quirk circuit. OpSpec params are turns, so p(u) is Z^(2u). */
+function opsToCircuit(ops, n) {
+  const cols = ops.map((op) => {
+    const col = Array(Math.max(...op.wires) + 1).fill(1);
+    if (QUIRK_ONE_QUBIT[op.gate]) col[op.wires[0]] = QUIRK_ONE_QUBIT[op.gate];
+    else if (op.gate === "p") col[op.wires[0]] = { id: "Z^ft", arg: 2 * op.params[0] };
+    else if (op.gate === "cx") { col[op.wires[0]] = "•"; col[op.wires[1]] = "X"; }
+    else if (op.gate === "cz") { col[op.wires[0]] = "•"; col[op.wires[1]] = "Z"; }
+    else if (op.gate === "swap") { col[op.wires[0]] = "Swap"; col[op.wires[1]] = "Swap"; }
+    else assert.fail(`unmapped oracle gate ${op.gate}`);
+    return col;
+  });
+  return { cols, init: Array(n).fill(0) };
+}
+
+const trimCol = (col) => {
+  const out = [...col];
+  while (out.length && (out[out.length - 1] === 1 || out[out.length - 1] == null)) out.pop();
+  return JSON.stringify(out);
+};
+const trimCols = (cols) => cols.map(trimCol);
+
+/** Start indices where `block` appears as a contiguous run of columns. */
+function findBlock(cols, block) {
+  const hay = trimCols(cols);
+  const needle = trimCols(block);
+  const hits = [];
+  for (let i = 0; i + needle.length <= hay.length; i++) {
+    if (needle.every((c, j) => hay[i + j] === c)) hits.push(i);
+  }
+  return hits;
+}
+
+const visibleOf = (ch) => ch.cases.find((c) => c.visible).params;
+const withInit = (circuit, n) => ({ ...circuit, init: Array(n).fill(0) });
+
+test("oracle challenges: declared with ops, columns, publicParams and circuit variants", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    assert.ok(ch.oracle && typeof ch.oracle === "object", `${id} oracle`);
+    assert.equal(typeof ch.oracle.ops, "function", `${id} oracle.ops`);
+    assert.equal(typeof ch.oracle.columns, "function", `${id} oracle.columns`);
+    assert.ok(Array.isArray(ch.oracle.publicParams) && ch.oracle.publicParams.every(isNonEmptyString), `${id} publicParams`);
+    const vis = visibleOf(ch);
+    for (const k of ch.oracle.publicParams) assert.ok(k in vis, `${id} public param ${k} missing from the visible case`);
+    assert.ok(Array.isArray(ch.circuitVariants) && ch.circuitVariants.length >= 2, `${id} circuitVariants`);
+    const seen = new Set([JSON.stringify(vis)]);
+    for (const v of ch.circuitVariants) {
+      assert.ok(isNonEmptyString(v.id) && v.params && typeof v.params === "object", `${id} variant shape`);
+      assert.equal(ch.qubits(v.params), ch.qubits(vis), `${id}/${v.id} qubit count differs from the visible case`);
+      for (const k of ch.oracle.publicParams) assert.deepEqual(v.params[k], vis[k], `${id}/${v.id} changes public param ${k}`);
+      assert.ok(!seen.has(JSON.stringify(v.params)), `${id}/${v.id} repeats a param set`);
+      seen.add(JSON.stringify(v.params));
+    }
+  }
+  for (const ch of CHALLENGES.filter((c) => !ORACLE_CHALLENGES.includes(c.id))) {
+    assert.equal(ch.oracle, undefined, `${ch.id} should have no oracle`);
+  }
+});
+
+test("oracle challenges: oracle ops and oracle columns give the same unitary for every case and variant", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const all = [...ch.cases.map((c) => [c.id, c.params]), ...ch.circuitVariants.map((v) => [v.id, v.params])];
+    for (const [label, params] of all) {
+      const n = ch.qubits(params);
+      const ops = ch.oracle.ops(params);
+      assert.ok(Array.isArray(ops) && ops.length <= 200, `${id}/${label} ops`);
+      for (const op of ops) {
+        assert.ok(["h", "x", "y", "z", "s", "sdg", "t", "tdg", "p", "cx", "cz", "swap"].includes(op.gate), `${id}/${label} gate ${op.gate}`);
+        assert.ok(op.wires.length >= 1 && op.wires.length <= 2 && op.wires.every((w) => Number.isInteger(w) && w >= 0 && w < n), `${id}/${label} wires`);
+        for (const p of op.params || []) assert.ok(p >= 0 && p <= 1, `${id}/${label} param ${p} outside [0, 1] turns`);
+      }
+      const fromOps = opsToCircuit(ops, n);
+      const fromCols = withInit({ cols: ch.oracle.columns(params) }, n);
+      const d = maxDiffUpToPhase(unitaryOf(fromOps, n), unitaryOf(fromCols, n));
+      assert.ok(d <= 1e-9, `${id}/${label}: ops and columns differ by ${d}`);
+    }
+  }
+});
+
+test("oracle challenges: the starter circuit holds exactly the visible oracle block", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const vis = visibleOf(ch);
+    const block = ch.oracle.columns(vis);
+    assert.ok(block.length >= 1, `${id} visible oracle block is empty`);
+    assert.deepEqual(trimCols(ch.starter.circuit.cols), trimCols(block), `${id} starter circuit`);
+    assert.deepEqual(ch.starter.circuit.init, Array(ch.qubits(vis)).fill(0), `${id} starter init`);
+  }
+});
+
+test("oracle challenges: solution holds the oracle block once and passes the visible case and every variant", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const vis = visibleOf(ch);
+    const n = ch.qubits(vis);
+    const sol = withInit(ch.solution(vis), n);
+    const block = ch.oracle.columns(vis);
+    const hits = findBlock(sol.cols, block);
+    assert.equal(hits.length, 1, `${id} solution holds the oracle block ${hits.length} times`);
+    assert.equal(runCheck(ch, vis, sol).passed, true, `${id} visible`);
+    for (const v of ch.circuitVariants) {
+      const swapped = {
+        ...sol,
+        cols: [...sol.cols.slice(0, hits[0]), ...ch.oracle.columns(v.params), ...sol.cols.slice(hits[0] + block.length)],
+      };
+      const r = runCheck(ch, v.params, swapped);
+      assert.equal(r.passed, true, `${id}/${v.id} substituted solution: ${r.reason}`);
+    }
+  }
+});
+
+test("oracle challenges: a circuit hard-wired to the visible answer fails at least one variant", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const vis = visibleOf(ch);
+    const fixed = withInit(ch.solution(vis), ch.qubits(vis));
+    const failed = ch.circuitVariants.filter((v) => !runCheck(ch, v.params, fixed).passed);
+    assert.ok(failed.length >= 1, `${id}: the visible solution passes every variant unchanged`);
+  }
+});
+
+test("oracle challenges: build() takes public params and oracle only, never the secret", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const secretKeys = Object.keys(visibleOf(ch)).filter((k) => !ch.oracle.publicParams.includes(k));
+    assert.ok(secretKeys.length >= 1, `${id} has no secret param`);
+    for (const [fw, code] of Object.entries(ch.starter.codeByFramework)) {
+      const m = code.match(/def build\(([^)]*)\)/);
+      assert.ok(m, `${id}/${fw} has no build()`);
+      const names = m[1].split(",").map((s) => s.trim()).filter(Boolean);
+      assert.deepEqual(names, [...ch.oracle.publicParams, "oracle"], `${id}/${fw} build() parameters`);
+      for (const k of secretKeys) assert.ok(!new RegExp(`\\b${k}\\b`).test(code), `${id}/${fw} starter names the secret "${k}"`);
+    }
+  }
+});
+
+test("oracle challenges: prompts and starters leak no secret of any case or variant", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const texts = [ch.prompt, ...Object.values(ch.starter.codeByFramework)];
+    const secrets = [];
+    for (const params of [...ch.cases.map((c) => c.params), ...ch.circuitVariants.map((v) => v.params)]) {
+      for (const [k, v] of Object.entries(params)) {
+        if (ch.oracle.publicParams.includes(k)) continue;
+        if (typeof v === "string") secrets.push(v);
+        if (ch.checkType === "outcome") secrets.push(ch.expected(params));
+      }
+    }
+    for (const s of new Set(secrets)) {
+      if (s.length < 3) continue;
+      for (const t of texts) assert.ok(!t.includes(s), `${id} text leaks "${s}"`);
+    }
+    // the secret is a named value only in the oracle, so the prompt must not say how to compute it
+    assert.ok(!/\bsecret\s*=|\bmask\s*=|\bmarked\s*=/.test(ch.prompt), `${id} prompt gives a secret value`);
+  }
+});
+
+test("oracle challenges: the oracle does not depend on the learner, only on case params", () => {
+  for (const id of ORACLE_CHALLENGES) {
+    const ch = byId(id);
+    const p = visibleOf(ch);
+    assert.deepEqual(ch.oracle.ops(p), ch.oracle.ops({ ...p }));
+    const a = ch.oracle.columns(p);
+    a.push(["H"]);
+    assert.notDeepEqual(ch.oracle.columns(p), a, `${id} oracle.columns returns shared state`);
+  }
+});
+
+test("qpe-t: variants are phases 3/8 and 5/8 and use Z^ft args", () => {
+  const ch = byId("qpe-t");
+  const ids = ch.circuitVariants.flatMap((v) => ch.oracle.columns(v.params).flat()).map(entryId);
+  assert.ok(ids.includes("Z^ft"), "variants must carry Z^ft args");
+  assert.deepEqual(ch.circuitVariants.map((v) => v.params.eighths).sort(), [3, 5]);
+});
+
+// ---------- values challenges: QAOA and VQE ----------
+
+const floor3 = (x) => Math.floor(x * 1000 + 1e-9) / 1000;
+
+test("values challenges: entry values, code only, no circuit starter, function name set", () => {
+  for (const id of VALUES_CHALLENGES) {
+    const ch = byId(id);
+    assert.equal(ch.entry, "values");
+    assert.deepEqual(ch.kinds, ["code"]);
+    assert.equal(ch.starter.circuit, null);
+    assert.equal(ch.oracle, undefined);
+    assert.equal(ch.maxGates, null);
+    assert.deepEqual(ch.forbiddenGates, []);
+  }
+  assert.equal(byId("qaoa-maxcut").function, "angles");
+  assert.equal(byId("vqe-two-qubit").function, "parameters");
+});
+
+test("qaoa-maxcut: visible 4-cycle and hidden triangle, 4-path and 5-cycle", () => {
+  const ch = byId("qaoa-maxcut");
+  const shape = (p) => `${p.n}:${p.edges.length}`;
+  assert.equal(shape(visibleOf(ch)), "4:4");
+  assert.deepEqual(visibleOf(ch).edges, [[0, 1], [1, 2], [2, 3], [3, 0]]);
+  assert.equal(maxCut(4, visibleOf(ch).edges), 4);
+  assert.deepEqual(ch.cases.filter((c) => !c.visible).map((c) => shape(c.params)).sort(), ["3:3", "4:3", "5:5"]);
+  for (const c of ch.cases) assert.equal(ch.qubits(c.params), c.params.n);
+});
+
+test("qaoa-maxcut: every threshold equals floor3(0.95 x the best grid ratio), re-derived here", () => {
+  const ch = byId("qaoa-maxcut");
+  for (const c of ch.cases) {
+    const { n, edges } = c.params;
+    const ratio = qaoaReference(n, edges).best / maxCut(n, edges);
+    const want = floor3(0.95 * ratio);
+    const cfg = ch.check(c.params);
+    assert.equal(cfg.threshold, want, `${c.id} threshold ${cfg.threshold}, derived ${want}`);
+    assert.ok(cfg.threshold > 0.5 && cfg.threshold < 1, `${c.id} threshold range`);
+  }
+});
+
+test("qaoa-maxcut: the reference angles pass every case, zero angles and a swapped graph fail", () => {
+  const ch = byId("qaoa-maxcut");
+  for (const c of ch.cases) {
+    const cfg = ch.check(c.params);
+    const [gamma, beta] = ch.solution(c.params);
+    assert.equal(gradeValues("expected_cut", c.params, cfg, [gamma, beta]).passed, true, `${c.id} reference`);
+    const zero = gradeValues("expected_cut", c.params, cfg, [0, 0]);
+    assert.equal(zero.passed, false, `${c.id} zero angles`);
+    assert.equal(zero.reason, "wrong_value");
+  }
+  // the visible 4-cycle optimum is not an answer for the triangle
+  const tri = ch.cases.find((c) => c.params.n === 3);
+  const cyc = ch.solution(visibleOf(ch));
+  assert.equal(gradeValues("expected_cut", tri.params, ch.check(tri.params), cyc).passed, false);
+});
+
+test("vqe-two-qubit: visible plus two hidden Hamiltonians, each real symmetric", () => {
+  const ch = byId("vqe-two-qubit");
+  assert.equal(ch.cases.length, 3);
+  assert.equal(ch.cases.filter((c) => !c.visible).length, 2);
+  const seen = new Set();
+  for (const c of ch.cases) {
+    const h = c.params.hamiltonian;
+    assert.equal(ch.qubits(c.params), 2);
+    assert.ok(Array.isArray(h) && h.length >= 2, `${c.id} hamiltonian`);
+    for (const [coef, pauli] of h) {
+      assert.ok(Number.isFinite(coef), `${c.id} coefficient`);
+      assert.match(pauli, /^[IXYZ]{2}$/, `${c.id} pauli ${pauli}`);
+      const ys = [...pauli].filter((l) => l === "Y").length;
+      assert.ok(ys === 0 || pauli === "YY", `${c.id} term ${pauli} is not a YY pair`);
+    }
+    assert.doesNotThrow(() => groundEnergy(h), `${c.id} must be real symmetric`);
+    seen.add(JSON.stringify(h));
+  }
+  assert.equal(seen.size, 3, "Hamiltonians repeat");
+});
+
+test("vqe-two-qubit: the ansatz reaches every ground state within 1e-4 and the reference theta passes", () => {
+  const ch = byId("vqe-two-qubit");
+  for (const c of ch.cases) {
+    const h = c.params.hamiltonian;
+    const e0 = groundEnergy(h);
+    const best = minimizeAnsatz(h);
+    assert.ok(best.energy - e0 <= 1e-4, `${c.id}: best ansatz energy is ${best.energy - e0} above the ground state`);
+    const cfg = ch.check(c.params);
+    assert.equal(cfg.tol, 1.6e-3);
+    const theta = ch.solution(c.params);
+    assert.equal(gradeValues("energy", c.params, cfg, theta).passed, true, `${c.id} reference theta`);
+    assert.equal(gradeValues("energy", c.params, cfg, [0, 0, 0, 0]).passed, false, `${c.id} zero theta must fail`);
+  }
+});
+
+test("values challenges: prompts name the function and the return shape, and carry no kets", () => {
+  for (const id of VALUES_CHALLENGES) {
+    const ch = byId(id);
+    assert.ok(ch.prompt.includes(`\`${ch.function}`), `${id} prompt names ${ch.function}`);
+    noKets(ch.prompt, `${id} prompt`);
   }
 });

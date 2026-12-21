@@ -128,7 +128,16 @@ The recipe, starting from the top wire $n-1$ and moving down:
       {
         kind: "math",
         tex: String.raw`\#\text{gates} = \underbrace{n}_{H} + \underbrace{\tfrac{n(n-1)}{2}}_{\text{controlled phases}} + \underbrace{\lfloor n/2 \rfloor}_{\text{swaps}} = O(n^2)`,
-        caption: "Wire n-1-k needs one H and k controlled phases, so the phase gates add up to 0 + 1 + ... + (n-1).",
+        caption: "Wire j needs one H and j controlled phases, so the phase gates add up to (n−1) + … + 1 + 0",
+      },
+      {
+        kind: "figure",
+        id: "qft3-gates",
+        qubits: 3,
+        circuit: {
+          cols: [[1, 1, "H"], [1, "•", "Z^½"], ["•", 1, "Z^¼"], [1, "H"], ["•", "Z^½"], ["H"], ["Swap", 1, "Swap"]],
+        },
+        caption: "The n = 3 QFT: H on wire 2, controlled phases from wires 1 and 0, H on wire 1, one controlled phase from wire 0, H on wire 0, then the swap of wires 0 and 2",
       },
       {
         kind: "text",
@@ -306,7 +315,7 @@ Let $N = 2^t$. The counting register before the inverse QFT is $N^{-1/2}\sum_y e
         kind: "text",
         md: String.raw`Apply it to $\varphi = 1/3$, $N = 8$. Here $N\varphi = 8/3 \approx 2.67$, so the nearest integer is $m = 3$ with $\delta = 1/3 - 3/8 = -1/24$. Then $N\delta = -1/3$, $\sin^2(\pi/3) = 3/4$ and $\sin^2(\pi/24) \approx 0.01704$, so $P(3) = 0.75/(64 \cdot 0.01704) \approx 0.688$. The next neighbour $m = 2$ has $\delta = 1/12$, $\sin^2(2\pi/3) = 3/4$, $\sin^2(\pi/12) \approx 0.06699$, so $P(2) \approx 0.175$. Continuing, $P(4) = 0.75/16 \approx 0.047$ and $P(1) \approx 0.032$, with the remaining four outcomes between 0.012 and 0.019. The eight probabilities sum to 1.
 
-So the peak is at $m = 3$ (counting wires read $011$) and about 69% of runs return it. Reading $m = 3$ gives the estimate $3/8 = 0.375$ against the true $0.333$. The error is below $1/16$ here, and one run in four or five gives a different answer.`,
+So the peak is at $m = 3$ (counting wires read $011$) and about 69% of runs return it. Reading $m = 3$ gives the estimate $3/8 = 0.375$ against the true $0.333$. The error is below $1/16$ here, and about one run in three (31%) gives a different answer.`,
       },
       {
         kind: "callout",

@@ -5,6 +5,7 @@
 const { MODULES, MODULE_IDS } = require("../lib/types");
 const { object, text, list } = require("./helpers.js");
 const prompts = require("./prompts.js");
+const { lessonById } = require("../content/concepts");
 
 const FALLBACK_RULES = `You are qMentor's Quantum Computing Tutor.
 Prefer intuition and experiments before mathematics. Stay concise. Do not invent learner data.`;
@@ -53,7 +54,8 @@ function parseRecommendations(value) {
   for (const raw of list(data && data.recommendations)) {
     const r = object(raw);
     if (!r || !MODULE_IDS.includes(r.moduleId)) continue;
-    const lessonId = typeof r.lessonId === "string" && r.lessonId.startsWith(`${r.moduleId}/`) ? r.lessonId.slice(0, 120) : null;
+    const lesson = lessonById(r.lessonId);
+    const lessonId = lesson && lesson.moduleId === r.moduleId ? lesson.id : null;
     items.push({
       moduleId: r.moduleId,
       lessonId,

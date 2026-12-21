@@ -41,7 +41,51 @@ function countGates(circuit) {
   return n;
 }
 
-const zeroInit = (circuit) => ({ ...circuit, init: (circuit.init || []).map(() => 0) });
+/** Zero every init entry. A missing or non-array init becomes [] (runCheck rejects non-array init first). */
+const zeroInit = (circuit) => ({ ...circuit, init: Array.isArray(circuit.init) ? circuit.init.map(() => 0) : [] });
+
+// ---------- oracle blocks ----------
+
+/** Stable text for an entry: object keys sorted, so {id, arg} equals {arg, id}. */
+function canon(v) {
+  if (Array.isArray(v)) return `[${v.map(canon).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v === undefined ? null : v);
+}
+
+/** A column as comparable text: empty cells are 1, trailing empty cells are dropped. Non-array columns never match. */
+function columnKey(col) {
+  if (!Array.isArray(col)) return null;
+  const out = col.map((e) => (isEmpty(e) ? 1 : e));
+  while (out.length && out[out.length - 1] === 1) out.pop();
+  return canon(out);
+}
+
+/**
+ * Find a block of columns inside a circuit's columns: contiguous, compared by columnKey.
+ * @returns {{count: number, index: number}} number of places the block occurs (overlaps count) and the first index (-1 when none)
+ */
+function findOracleBlock(cols, block) {
+  const want = (block || []).map(columnKey);
+  const have = (Array.isArray(cols) ? cols : []).map(columnKey);
+  if (want.length === 0 || want.some((k) => k === null)) return { count: 0, index: -1 };
+  let count = 0;
+  let index = -1;
+  for (let i = 0; i + want.length <= have.length; i++) {
+    if (want.every((k, j) => have[i + j] === k)) {
+      count += 1;
+      if (index < 0) index = i;
+    }
+  }
+  return { count, index };
+}
+
+/** Replace `length` columns at `index` with `replacement`. Returns new columns; the input is not changed. */
+function substituteBlock(cols, index, length, replacement) {
+  return [...cols.slice(0, index), ...replacement, ...cols.slice(index + length)];
+}
 
 function simulate(circuit) {
   const { status, body } = simulateCircuit({ circuit });
@@ -134,6 +178,9 @@ function runCheck(challenge, params, circuit) {
   if (!circuit || typeof circuit !== "object" || !Array.isArray(circuit.cols)) {
     return fail("invalid_circuit", "The circuit is not valid.");
   }
+  if (circuit.init !== undefined && circuit.init !== null && !Array.isArray(circuit.init)) {
+    return fail("invalid_circuit", "The circuit's init must be a list.");
+  }
   const sub = zeroInit(circuit);
   const result = simulateCircuit({ circuit: sub });
   if (result.status !== 200) return fail("invalid_circuit", result.body.error || "The circuit is not valid.");
@@ -173,9 +220,12 @@ function runCheck(challenge, params, circuit) {
     }
     case "outcome":
       return checkOutcome(sim, cfg.wires, challenge.expected(params), cfg.minProbability ?? DEFAULT_MIN_PROBABILITY);
+    case "expected_cut":
+    case "energy":
+      return fail("invalid_circuit", "This challenge is graded from numbers, not from a circuit.");
     default:
       return fail("invalid_circuit", "Unknown check type.");
   }
 }
 
-module.exports = { runCheck, countGates, isForbidden };
+module.exports = { runCheck, countGates, isForbidden, findOracleBlock, substituteBlock };

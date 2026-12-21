@@ -1,5 +1,5 @@
-import { forwardRef } from "react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { cloneElement, forwardRef, isValidElement } from "react";
+import type { InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/ui/cn";
 
 const CONTROL =
@@ -18,12 +18,22 @@ export function Field({
   error?: string;
   children: ReactNode;
 }) {
+  const noteId = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
+  let control = children;
+  if (noteId && isValidElement(children)) {
+    const el = children as ReactElement<{ "aria-describedby"?: string; "aria-invalid"?: boolean | "true" | "false" }>;
+    const existing = el.props["aria-describedby"];
+    control = cloneElement(el, {
+      "aria-describedby": existing ? `${existing} ${noteId}` : noteId,
+      ...(error ? { "aria-invalid": true } : {}),
+    });
+  }
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-small font-medium text-ink">
         {label}
       </label>
-      {children}
+      {control}
       {error ? (
         <p id={`${htmlFor}-error`} role="alert" className="text-meta text-negative">
           {error}

@@ -5,10 +5,10 @@ import type { PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Complex } from "@/lib/circuit-builder/types";
 import { ampsLayout } from "./display-size";
+import { phaseColor } from "./phase-color";
 
 const INK = "rgba(28, 25, 23, 0.85)";
 const GRID = "rgba(28, 25, 23, 0.12)";
-const ACCENT = "rgba(29, 78, 216, 0.85)";
 const MIXED = "rgba(120, 113, 108, 0.45)";
 
 function fmt(v: number): string {
@@ -66,12 +66,12 @@ export function AmplitudeGrid({
         const [re, im] = amplitudes![k] ?? [0, 0];
         const mag = Math.hypot(re, im);
         if (mag < 1e-3) continue;
-        ctx.fillStyle = ACCENT;
+        const a = Math.atan2(im, re);
+        ctx.fillStyle = phaseColor((a * 180) / Math.PI);
         ctx.beginPath();
         ctx.arc(cx, cy, maxR * mag, 0, Math.PI * 2);
         ctx.fill();
         if (cell >= 14) {
-          const a = Math.atan2(im, re);
           ctx.strokeStyle = INK;
           ctx.lineWidth = cell >= 30 ? 1.5 : 1;
           ctx.beginPath();

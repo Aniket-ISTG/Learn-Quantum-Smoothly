@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { useMe, useResource } from "@/lib/api/use-resource";
@@ -91,7 +92,12 @@ export function MyClassesCard() {
             {classes.data.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2 first:pt-0">
                 <div className="min-w-0">
-                  <p className="truncate text-body font-medium text-ink">{c.name}</p>
+                  <Link
+                    href={`/classes/${c.id}`}
+                    className="block truncate text-body font-medium text-ink transition-colors duration-150 ease-out hover:text-accent-ink"
+                  >
+                    {c.name}
+                  </Link>
                   <p className="text-meta text-ink-2">
                     {c.memberCount} {c.memberCount === 1 ? "member" : "members"} · created {formatDate(c.createdAt)}
                   </p>
@@ -103,7 +109,7 @@ export function MyClassesCard() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={!me.data}
+                      disabled={me.status !== "success"}
                       onClick={() => setLeaving(c)}
                     >
                       Leave
@@ -113,6 +119,15 @@ export function MyClassesCard() {
               </li>
             ))}
           </ul>
+        )}
+
+        {me.status === "error" && (
+          <p role="alert" className="flex flex-wrap items-center gap-2 text-small text-ink-2">
+            Leaving a class needs your account details, which did not load. {errorMessage(me.error)}
+            <Button variant="secondary" size="sm" onClick={me.reload}>
+              Retry
+            </Button>
+          </p>
         )}
 
         <form onSubmit={join} className="flex flex-col gap-2" noValidate>

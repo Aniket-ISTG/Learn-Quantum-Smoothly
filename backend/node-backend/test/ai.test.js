@@ -20,8 +20,8 @@ const analytics = {
 test("recommend drops unknown modules, nulls mismatched lessonId, caps at 5", async () => {
   const items = [
     { moduleId: "nope", lessonId: null, title: "x", reason: "r", priority: "high", action: "a" },
-    { moduleId: "gates", lessonId: "grover/intro", title: "G", reason: "r", priority: "high", action: "a" },
-    { moduleId: "grover", lessonId: "grover/intro", title: "Gr", reason: "r", priority: "weird", action: "a" },
+    { moduleId: "gates", lessonId: "grover/amplitude-amplification", title: "G", reason: "r", priority: "high", action: "a" },
+    { moduleId: "grover", lessonId: "grover/amplitude-amplification", title: "Gr", reason: "r", priority: "weird", action: "a" },
     ...Array.from({ length: 8 }, () => ({ moduleId: "qft", title: "Q", reason: "r", priority: "low", action: "a" })),
   ];
   const out = await recommend(analytics, {}, async () => ({ summary: "S", recommendations: items }));
@@ -30,7 +30,7 @@ test("recommend drops unknown modules, nulls mismatched lessonId, caps at 5", as
   assert.ok(out.recommendations.every((r) => r.moduleId !== "nope"));
   assert.equal(out.recommendations[0].moduleId, "gates");
   assert.equal(out.recommendations[0].lessonId, null);
-  assert.equal(out.recommendations[1].lessonId, "grover/intro");
+  assert.equal(out.recommendations[1].lessonId, "grover/amplitude-amplification");
   assert.equal(out.recommendations[1].priority, "medium");
   assert.deepEqual(out.basedOn.weakModules, ["gates", "grover"]);
   assert.equal(out.basedOn.quizAverage, 0.6);

@@ -68,17 +68,7 @@ const routes = [
       if (!found || found.class.instructorId !== ctx.user.id) throw notFound();
 
       const members = found.members;
-      const rows = new Map();
-      await Promise.all(
-        members.map(async (m) => {
-          const [lessons, quizAttempts, submissions] = await Promise.all([
-            store.listLessonProgress(m.userId),
-            store.listQuizAttempts(m.userId),
-            store.listSubmissions(m.userId),
-          ]);
-          rows.set(m.userId, { lessons, quizAttempts, submissions });
-        }),
-      );
+      const rows = await store.listActivityForUsers(members.map((m) => m.userId));
       const summary = {
         id: found.class.id,
         name: found.class.name,

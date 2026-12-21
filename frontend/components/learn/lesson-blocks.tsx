@@ -5,6 +5,7 @@ import type { Block, LessonId } from "@/content/types";
 import type { QuirkCircuit } from "@/lib/circuit-builder/types";
 import { labHref, setCodeHandoff } from "@/lib/handoff";
 import { cn } from "@/lib/ui/cn";
+import { CircuitFigure } from "@/components/figure/circuit-figure";
 import { CircuitBuilder } from "@/components/circuit-builder/circuit-builder";
 import { ButtonLink } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: Less
   };
 
   return (
+    <div data-ket-avoid>
     <Panel
       title={block.title}
       actions={
@@ -73,6 +75,7 @@ function CircuitPanel({ block, lessonId }: { block: CircuitBlock; lessonId: Less
         />
       </div>
     </Panel>
+    </div>
   );
 }
 
@@ -142,5 +145,9 @@ function renderBlock(b: Block, i: number, lessonId: LessonId) {
             return <CircuitPanel key={`${b.id}-${i}`} block={b} lessonId={lessonId} />;
           case "code":
             return <CodePanel key={i} block={b} />;
+          case "figure":
+            return (
+              <CircuitFigure key={`${b.id}-${i}`} circuit={b.circuit} qubits={b.qubits} title={b.caption} caption={b.caption} />
+            );
         }
 }

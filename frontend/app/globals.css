@@ -140,6 +140,17 @@ h1, h2, h3, h4 {
   to { opacity: 1; transform: none; }
 }
 
+@keyframes ket-blink {
+  0%, 96%, 100% { transform: scaleY(1); }
+  98% { transform: scaleY(0.1); }
+}
+
+.ket-blink {
+  animation: ket-blink 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,12 +1,12 @@
 "use client";
 
-import type { Reason, SubmissionResult as Result } from "@/lib/api/types";
-import { openTutor } from "@/lib/ai/tutor-context";
+import type { CodeRunResult, Framework, ReasonV4, SubmissionResultV4 as Result } from "@/lib/api/types";
+import { openTutor, publishTutorContext } from "@/lib/ai/tutor-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 
-export const REASON_MESSAGE: Record<Reason, string> = {
+export const REASON_MESSAGE: Record<ReasonV4, string> = {
   ok: "Correct",
   wrong_state: "The prepared state does not match the target",
   wrong_unitary: "The operation does not match the target on every input",
@@ -22,9 +22,53 @@ export const REASON_MESSAGE: Record<Reason, string> = {
   timeout: "The run took too long and was stopped",
   runtime_error: "Your code failed while running",
   unsupported_gate: "The circuit uses a gate the grader cannot simulate",
+  oracle_modified: "The oracle columns were changed. Keep them as given",
+  wrong_value: "The numbers your function returned do not meet the target",
 };
 
-export function SubmissionResult({ result, challengeTitle }: { result: Result; challengeTitle: string }) {
+export interface SubmittedCode {
+  framework: Framework;
+  source: string;
+}
+
+function lastRunOf(result: Result, framework: Framework): CodeRunResult | null {
+  if (!result.run) return null;
+  return {
+    kind: "python",
+    framework,
+    ok: result.passed,
+    exitCode: null,
+    stdout: result.run.stdout,
+    stderr: result.run.stderr,
+    truncated: result.run.truncated,
+    timedOut: result.run.timedOut,
+    durationMs: 0,
+    error: null,
+    cellOffsets: null,
+  };
+}
+
+export function SubmissionResult({
+  result,
+  challengeTitle,
+  submitted,
+}: {
+  result: Result;
+  challengeTitle: string;
+  submitted?: SubmittedCode | null;
+}) {
+  function askWhy() {
+    if (submitted) {
+      publishTutorContext({
+        code: { framework: submitted.framework, source: submitted.source, lastRun: lastRunOf(result, submitted.framework) },
+      });
+    }
+    openTutor({
+      mode: "explain",
+      prompt: `My submission to the challenge "${challengeTitle}" failed. Why? Do not give me the full solution.`,
+    });
+  }
+
   const passedCount = result.cases.filter((c) => c.passed).length;
   return (
     <section aria-label="Submission result" className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
@@ -37,17 +81,8 @@ export function SubmissionResult({ result, challengeTitle }: { result: Result; c
           </Badge>
         </div>
         {!result.passed && (
-          <Button
-            size="sm"
-            icon="message"
-            onClick={() =>
-              openTutor({
-                mode: "explain",
-                prompt: `My submission to the challenge "${challengeTitle}" failed. Why? Do not give me the full solution.`,
-              })
-            }
-          >
-            Ask the tutor why
+          <Button size="sm" icon="message" onClick={askWhy}>
+            Ask Ket why
           </Button>
         )}
       </div>

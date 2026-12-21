@@ -16,6 +16,8 @@ export interface RunOutputProps {
   error: ApiError | null;
   elapsedS: number;
   debug?: ReactNode;
+  /** Where a notebook error happened, e.g. "cell 2, line 3". */
+  errorWhere?: string | null;
 }
 
 type Tab = "output" | "results" | "debug";
@@ -44,7 +46,7 @@ function isCompareResult(r: CompareResponse | CircuitRunResult): r is CompareRes
   return "agreement" in r;
 }
 
-export function RunOutput({ status, result, error, elapsedS, debug }: RunOutputProps) {
+export function RunOutput({ status, result, error, elapsedS, debug, errorWhere }: RunOutputProps) {
   const [tab, setTab] = useState<Tab>("output");
   const hasResults = result !== null && (isCompare(result) || !isCode(result));
   const tabs = [
@@ -66,7 +68,7 @@ export function RunOutput({ status, result, error, elapsedS, debug }: RunOutputP
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto p-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
-        {active === "output" && <OutputPane status={status} result={result} error={error} elapsedS={elapsedS} />}
+        {active === "output" && <OutputPane status={status} result={result} error={error} elapsedS={elapsedS} errorWhere={errorWhere} />}
         {active === "results" && result && hasResults && !isCode(result) && <ResultsPane result={result} />}
         {active === "debug" && debug}
       </div>
@@ -74,7 +76,7 @@ export function RunOutput({ status, result, error, elapsedS, debug }: RunOutputP
   );
 }
 
-function OutputPane({ status, result, error, elapsedS }: Omit<RunOutputProps, "debug">) {
+function OutputPane({ status, result, error, elapsedS, errorWhere }: Omit<RunOutputProps, "debug">) {
   if (status === "idle") {
     return <p className="text-small text-ink-2">Run with Ctrl/Cmd+Enter to see output here.</p>;
   }
@@ -100,6 +102,13 @@ function OutputPane({ status, result, error, elapsedS }: Omit<RunOutputProps, "d
           {result.truncated && <span>truncated</span>}
           {result.timedOut && <span>timed out</span>}
         </p>
+        {result.error && errorWhere ? (
+          <p className="text-small text-negative">
+            <span className="font-mono tabular-nums">{errorWhere}</span>
+            {" · "}
+            {result.error.type}: {result.error.message}
+          </p>
+        ) : null}
         {result.stdout.length === 0 && result.stderr.length === 0 ? (
           <p className="text-small text-ink-2">No output.</p>
         ) : null}

@@ -83,10 +83,10 @@ const FRONTEND_ORIGIN =
 // ========================================
 
 function setCorsHeaders(res) {
-  res.setHeader(
-    "Access-Control-Allow-Origin",
-    FRONTEND_ORIGIN
-  );
+  // Same origin rules as lib/http.js (FRONTEND_ORIGIN may be a comma-separated list).
+  const cors = require("./lib/http").corsHeaders(res.req);
+  res.setHeader("Access-Control-Allow-Origin", cors["Access-Control-Allow-Origin"]);
+  res.setHeader("Vary", "Origin");
 
   res.setHeader(
     "Access-Control-Allow-Methods",

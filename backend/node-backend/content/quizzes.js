@@ -5,7 +5,7 @@
  * grading/quiz.js (publicQuiz, gradeQuiz) is the only reader.
  *
  * Question shape:
- *   { id, type: "single" | "multi" | "numeric", prompt (Markdown + KaTeX), choices, answer, explanation, tolerance? }
+ *   { id, type: "single" | "multi" | "numeric", concepts (1..3 taxonomy ids), prompt (Markdown + KaTeX), choices, answer, explanation, tolerance? }
  *   single:  choices [{id, text}], answer = one choice id
  *   multi:   choices [{id, text}], answer = non-empty array of choice ids (proper subset)
  *   numeric: choices = null, answer = number, tolerance > 0 (absolute)
@@ -18,14 +18,14 @@ const { MODULES } = require("../lib/types");
 const titleOf = (id) => MODULES.find((m) => m.id === id).title;
 const choices = (...texts) => texts.map((text, i) => ({ id: "abcde"[i], text }));
 
-const single = (id, prompt, texts, answer, explanation) => ({
-  id, type: "single", prompt, choices: choices(...texts), answer, explanation,
+const single = (id, concepts, prompt, texts, answer, explanation) => ({
+  id, type: "single", concepts, prompt, choices: choices(...texts), answer, explanation,
 });
-const multi = (id, prompt, texts, answer, explanation) => ({
-  id, type: "multi", prompt, choices: choices(...texts), answer, explanation,
+const multi = (id, concepts, prompt, texts, answer, explanation) => ({
+  id, type: "multi", concepts, prompt, choices: choices(...texts), answer, explanation,
 });
-const numeric = (id, prompt, answer, tolerance, explanation) => ({
-  id, type: "numeric", prompt, choices: null, answer, tolerance, explanation,
+const numeric = (id, concepts, prompt, answer, tolerance, explanation) => ({
+  id, type: "numeric", concepts, prompt, choices: null, answer, tolerance, explanation,
 });
 
 const quiz = (moduleId, questions) => ({ id: moduleId, moduleId, title: titleOf(moduleId), questions });
@@ -34,6 +34,7 @@ const QUIZZES = [
   quiz("qubits", [
     single(
       "q1",
+      ["qubit-state"],
       "A qubit is in the state $\\alpha|0\\rangle + \\beta|1\\rangle$. Which condition must the amplitudes satisfy?",
       ["$\\alpha + \\beta = 1$", "$\\alpha = \\beta$", "$|\\alpha|^2 + |\\beta|^2 = 1$", "$\\alpha$ and $\\beta$ are real and positive"],
       "c",
@@ -41,12 +42,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["qubit-state","born-rule"],
       "A qubit is in the state $\\frac{\\sqrt{3}}{2}|0\\rangle + \\frac{1}{2}|1\\rangle$. What is the probability of measuring 1? Answer as a decimal.",
       0.25, 0.001,
       "$P(1) = |1/2|^2 = 0.25$.",
     ),
     multi(
       "q3",
+      ["qubit-state"],
       "Which of these are valid, normalised single-qubit states?",
       [
         "$\\frac{1}{\\sqrt{2}}(|0\\rangle + |1\\rangle)$",
@@ -59,6 +62,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["bloch-sphere"],
       "Where do $|0\\rangle$ and $|1\\rangle$ sit on the Bloch sphere?",
       ["Opposite points on the equator", "The same point", "The north and south poles", "On the x axis"],
       "c",
@@ -66,6 +70,7 @@ const QUIZZES = [
     ),
     numeric(
       "q5",
+      ["qubit-state","multi-qubit-states"],
       "How many complex amplitudes describe a general state of 3 qubits?",
       8, 0.001,
       "$2^3 = 8$ amplitudes, one per basis state from $|000\\rangle$ to $|111\\rangle$.",
@@ -75,6 +80,7 @@ const QUIZZES = [
   quiz("gates", [
     single(
       "q1",
+      ["pauli-gates"],
       "Which gate maps $|0\\rangle$ to $|1\\rangle$ and $|1\\rangle$ to $|0\\rangle$?",
       ["Z", "X", "H", "S"],
       "b",
@@ -82,6 +88,7 @@ const QUIZZES = [
     ),
     multi(
       "q2",
+      ["pauli-gates","phase-gates","hadamard"],
       "Which of these gates are their own inverse?",
       ["H", "X", "S", "Z", "T"],
       ["a", "b", "d"],
@@ -89,12 +96,14 @@ const QUIZZES = [
     ),
     numeric(
       "q3",
+      ["phase-gates"],
       "The T gate puts a phase of $e^{i\\pi/4}$ on $|1\\rangle$. How many T gates in a row equal one Z gate?",
       4, 0.001,
       "$T^4$ puts $e^{i\\pi} = -1$ on $|1\\rangle$, which is exactly Z.",
     ),
     single(
       "q4",
+      ["qubit-state","pauli-gates"],
       "Which statement about quantum gates (excluding measurement) is true?",
       [
         "They are unitary: they preserve normalisation and are reversible",
@@ -107,6 +116,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["hadamard","phase-gates"],
       "What does the Hadamard gate do to $|1\\rangle$?",
       ["$|+\\rangle = (|0\\rangle + |1\\rangle)/\\sqrt{2}$", "$|0\\rangle$", "$|1\\rangle$", "$|-\\rangle = (|0\\rangle - |1\\rangle)/\\sqrt{2}$"],
       "d",
@@ -117,6 +127,7 @@ const QUIZZES = [
   quiz("superposition", [
     single(
       "q1",
+      ["hadamard"],
       "What state results from applying H to $|0\\rangle$?",
       ["An equal superposition of $|0\\rangle$ and $|1\\rangle$ with the same sign", "$|1\\rangle$", "An equal superposition with opposite signs", "$|0\\rangle$"],
       "a",
@@ -124,12 +135,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["multi-qubit-states","born-rule"],
       "H is applied to each of 3 qubits starting from $|000\\rangle$. What is the probability of measuring $|101\\rangle$? Answer as a decimal.",
       0.125, 0.001,
       "The state is uniform over 8 outcomes, so each has probability $1/8 = 0.125$.",
     ),
     multi(
       "q3",
+      ["hadamard","born-rule"],
       "Which single-qubit states give 0 and 1 with equal probability (50% each)?",
       [
         "$|+\\rangle = (|0\\rangle + |1\\rangle)/\\sqrt{2}$",
@@ -143,6 +156,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["interference","measurement-bases"],
       "If you measure $|+\\rangle$ and $|-\\rangle$ in the computational basis, how do the results differ?",
       [
         "$|+\\rangle$ always gives 0 and $|-\\rangle$ always gives 1",
@@ -155,6 +169,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["hadamard","interference"],
       "What does applying H twice to $|0\\rangle$ give?",
       ["$|1\\rangle$", "$|+\\rangle$", "$|-\\rangle$", "$|0\\rangle$"],
       "d",
@@ -165,6 +180,7 @@ const QUIZZES = [
   quiz("entanglement", [
     single(
       "q1",
+      ["tensor-products","bell-states"],
       "Which two-qubit state is entangled?",
       ["$|00\\rangle$", "$|+\\rangle|+\\rangle$", "$|01\\rangle$", "$\\frac{1}{\\sqrt{2}}(|00\\rangle + |11\\rangle)$"],
       "d",
@@ -172,12 +188,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["bell-states","born-rule"],
       "Two qubits are in $(|00\\rangle + |11\\rangle)/\\sqrt{2}$ and both are measured. What is the probability that the two bits differ? Answer as a decimal.",
       0, 0.001,
       "Only $00$ and $11$ occur, each with probability 0.5. Mixed outcomes $01$ and $10$ have probability 0.",
     ),
     multi(
       "q3",
+      ["cnot","bell-states"],
       "Starting from $|00\\rangle$, which circuits produce an entangled state?",
       [
         "H on wire 0, then CNOT with control wire 0 and target wire 1",
@@ -190,6 +208,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["bell-states"],
       "You measure one qubit of a Bell pair $(|00\\rangle + |11\\rangle)/\\sqrt{2}$ and get 1. What does a measurement of the other qubit give?",
       ["0 with certainty", "1 with certainty", "0 or 1 with equal probability", "It depends on the distance between them"],
       "b",
@@ -197,6 +216,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["bell-states"],
       "Can entanglement alone send a message faster than light?",
       [
         "Yes, by choosing which outcome to get",
@@ -212,6 +232,7 @@ const QUIZZES = [
   quiz("measurement", [
     single(
       "q1",
+      ["born-rule"],
       "A qubit is in $0.6|0\\rangle + 0.8|1\\rangle$. What is the probability of measuring 1?",
       ["0.8", "0.36", "0.6", "0.64"],
       "d",
@@ -219,12 +240,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["born-rule","shots-statistics"],
       "A qubit is in $\\sqrt{0.3}|0\\rangle + \\sqrt{0.7}|1\\rangle$. Over 1000 shots, how many 1 outcomes do you expect on average?",
       700, 0.5,
       "Expected count is shots times probability: $1000 \\times 0.7 = 700$.",
     ),
     multi(
       "q3",
+      ["born-rule"],
       "Which statements about measurement in the computational basis are true?",
       [
         "It collapses the state to the observed basis state",
@@ -237,6 +260,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["shots-statistics"],
       "Why does running the same circuit for many shots give different counts each time?",
       [
         "The simulator has a bug",
@@ -249,6 +273,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["born-rule","hadamard"],
       "You apply H to $|+\\rangle$ and then measure in the computational basis. What do you get?",
       ["Always 1", "Always 0", "0 or 1 with equal probability", "0 with probability 0.85"],
       "b",
@@ -259,6 +284,7 @@ const QUIZZES = [
   quiz("deutsch-jozsa", [
     single(
       "q1",
+      ["deutsch-jozsa"],
       "What does the Deutsch-Jozsa algorithm decide?",
       [
         "Whether a function is constant or balanced, with one oracle query",
@@ -271,12 +297,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["deutsch-jozsa"],
       "For a function on $n = 4$ input bits, how many queries does a deterministic classical algorithm need in the worst case to be certain whether it is constant or balanced?",
       9, 0.001,
       "$2^{n-1} + 1 = 2^3 + 1 = 9$. After 8 equal outputs the function could still be balanced.",
     ),
     multi(
       "q3",
+      ["oracles"],
       "Which functions $f:\\{0,1\\}^2 \\to \\{0,1\\}$ are balanced?",
       [
         "$f(x) = 0$",
@@ -289,6 +317,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["deutsch-jozsa","interference"],
       "After the final Hadamards, the input register measures all zeros. What does this mean?",
       ["The function is balanced", "The function is constant", "The oracle failed", "The ancilla was wrong"],
       "b",
@@ -296,6 +325,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["phase-kickback"],
       "Why is the ancilla prepared in $|-\\rangle$?",
       [
         "To make the circuit shorter",
@@ -311,6 +341,7 @@ const QUIZZES = [
   quiz("bernstein-vazirani", [
     single(
       "q1",
+      ["bernstein-vazirani"],
       "What does the Bernstein-Vazirani algorithm find?",
       [
         "Whether a function is balanced",
@@ -323,12 +354,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["bernstein-vazirani"],
       "How many oracle queries does a classical algorithm need to find a 6-bit secret?",
       6, 0.001,
       "Query each unit vector $e_i$, which returns bit $s_i$. That takes $n = 6$ queries.",
     ),
     multi(
       "q3",
+      ["bernstein-vazirani","cnot"],
       "Which statements about the Bernstein-Vazirani circuit are true?",
       [
         "It applies H to all input wires before the oracle",
@@ -341,6 +374,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["bernstein-vazirani","cnot"],
       "The secret is $s = 101$ (wire 0 is the least significant bit). Which input wires get a CNOT to the ancilla?",
       ["Wire 1 only", "Wires 0 and 2", "Wires 0 and 1", "Wires 1 and 2"],
       "b",
@@ -348,6 +382,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["bernstein-vazirani","deutsch-jozsa"],
       "How does the output of Bernstein-Vazirani differ from Deutsch-Jozsa?",
       [
         "Deutsch-Jozsa returns an $n$-bit string and Bernstein-Vazirani returns one bit",
@@ -363,6 +398,7 @@ const QUIZZES = [
   quiz("grover", [
     single(
       "q1",
+      ["amplitude-amplification"],
       "How does Grover search scale for $N$ unstructured items with one marked?",
       ["$O(\\log N)$ queries", "$O(N)$ queries", "$O(N^2)$ queries", "$O(\\sqrt{N})$ queries"],
       "d",
@@ -370,12 +406,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["grover-iterations"],
       "For $N = 1024$ items with one marked, how many Grover iterations are about optimal? Use $\\frac{\\pi}{4}\\sqrt{N}$ rounded to the nearest integer.",
       25, 0.5,
       "$\\frac{\\pi}{4}\\sqrt{1024} = \\frac{\\pi}{4} \\times 32 \\approx 25.1$, so 25.",
     ),
     multi(
       "q3",
+      ["amplitude-amplification","oracles"],
       "Which steps are in one Grover iteration?",
       [
         "The oracle flips the phase of the marked state",
@@ -388,6 +426,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["grover-iterations"],
       "With $N = 4$ items and one marked, how many iterations give success probability 1?",
       ["0", "1", "2", "3"],
       "b",
@@ -395,6 +434,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["grover-iterations"],
       "What happens if you run too many Grover iterations?",
       [
         "The success probability keeps rising towards 1",
@@ -410,6 +450,7 @@ const QUIZZES = [
   quiz("qft", [
     single(
       "q1",
+      ["qft-circuit"],
       "What is the QFT on a single qubit?",
       ["The identity", "The X gate", "The Hadamard gate", "The Z gate"],
       "c",
@@ -417,12 +458,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["fourier-transform"],
       "The QFT on 3 qubits is applied to $|000\\rangle$. What is the magnitude of the amplitude of each basis state? Answer as a decimal.",
       0.35355, 0.001,
       "The result is the uniform superposition over $N = 8$ states, so each amplitude is $1/\\sqrt{8} \\approx 0.3536$.",
     ),
     multi(
       "q3",
+      ["qft-circuit"],
       "Which gates appear in the standard QFT circuit?",
       ["Hadamard", "Controlled phase rotations", "Swaps to reverse the qubit order", "Toffoli"],
       ["a", "b", "c"],
@@ -430,6 +473,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["qft-circuit"],
       "How does the number of gates in the QFT circuit grow with the number of qubits $n$?",
       ["$O(n^2)$", "$O(2^n)$", "$O(n)$ with no controlled gates", "$O(\\log n)$"],
       "a",
@@ -437,6 +481,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["fourier-transform"],
       "What does the QFT do to a computational basis state $|x\\rangle$?",
       [
         "It leaves it unchanged",
@@ -452,6 +497,7 @@ const QUIZZES = [
   quiz("qpe", [
     single(
       "q1",
+      ["phase-estimation"],
       "What does quantum phase estimation estimate?",
       [
         "The eigenphase $\\varphi$ of a unitary $U$ for a given eigenvector, where $U|u\\rangle = e^{2\\pi i \\varphi}|u\\rangle$",
@@ -464,12 +510,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["qpe-precision"],
       "A unitary has eigenphase $\\varphi = 0.375$. With 3 counting qubits, which integer $y$ is read out (with $\\varphi \\approx y/8$)?",
       3, 0.001,
       "$0.375 \\times 8 = 3$, so the register reads 3, which is $011$ in binary.",
     ),
     multi(
       "q3",
+      ["phase-estimation","phase-kickback"],
       "Which statements about QPE are true?",
       [
         "The counting register starts in a uniform superposition made with H gates",
@@ -482,6 +530,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["qpe-precision"],
       "What does adding one more counting qubit do?",
       [
         "It doubles the phase resolution",
@@ -494,6 +543,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["phase-estimation","phase-gates"],
       "The T gate has eigenstate $|1\\rangle$ with eigenvalue $e^{i\\pi/4}$. What is $\\varphi$ in $e^{2\\pi i \\varphi}$?",
       ["$1/4$", "$1/8$", "$1/16$", "$1/2$"],
       "b",
@@ -504,6 +554,7 @@ const QUIZZES = [
   quiz("qaoa", [
     single(
       "q1",
+      ["qaoa-layers"],
       "What is QAOA?",
       [
         "A hybrid quantum-classical variational algorithm for combinatorial optimisation",
@@ -516,12 +567,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["maxcut-cost"],
       "What is the largest cut for MaxCut on a triangle (3 vertices, 3 edges)?",
       2, 0.001,
       "Any split puts two vertices on one side and one on the other, which cuts exactly 2 of the 3 edges.",
     ),
     multi(
       "q3",
+      ["qaoa-layers","maxcut-cost"],
       "Which statements about QAOA are true?",
       [
         "It applies a cost unitary $e^{-i\\gamma H_C}$",
@@ -534,6 +587,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["qaoa-layers"],
       "What is the usual initial state of QAOA?",
       ["$|0\\rangle^{\\otimes n}$", "$|+\\rangle^{\\otimes n}$", "$|1\\rangle^{\\otimes n}$", "A random Bell pair"],
       "b",
@@ -541,6 +595,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["qaoa-layers"],
       "What does increasing the depth $p$ typically do?",
       [
         "It can improve solution quality but needs more gates and parameters",
@@ -556,6 +611,7 @@ const QUIZZES = [
   quiz("vqe", [
     single(
       "q1",
+      ["ansatz-optimizer"],
       "What does VQE estimate?",
       [
         "The factors of an integer",
@@ -568,12 +624,14 @@ const QUIZZES = [
     ),
     numeric(
       "q2",
+      ["variational-principle","rotation-gates"],
       "A single-qubit ansatz is $R_y(\\theta)|0\\rangle$, for which $\\langle Z\\rangle = \\cos\\theta$. What is $\\langle Z\\rangle$ at $\\theta = \\pi/3$?",
       0.5, 0.001,
       "$\\cos(\\pi/3) = 0.5$.",
     ),
     multi(
       "q3",
+      ["variational-principle","ansatz-optimizer"],
       "Which statements about VQE are true?",
       [
         "Any trial state has energy at or above the ground-state energy",
@@ -586,6 +644,7 @@ const QUIZZES = [
     ),
     single(
       "q4",
+      ["ansatz-optimizer"],
       "Why does VQE use a classical optimiser?",
       [
         "To apply the gates",
@@ -598,6 +657,7 @@ const QUIZZES = [
     ),
     single(
       "q5",
+      ["variational-principle","born-rule"],
       "For $H = 2Z$, what is the ground-state energy?",
       ["2", "0", "1", "-2"],
       "d",

@@ -170,3 +170,80 @@ test("createClass retries a unique conflict up to 3 times", async () => {
   await assert.rejects(createSupabaseStore(bad, { log: () => {} }).createClass(U1, "N"), (e) => e.code === "DATA_ERROR");
   assert.equal(bad.calls.length, 3);
 });
+
+test("upsertLessonProgress calls record_lesson_progress with the rpc arguments", async () => {
+  const rpcs = [];
+  const client = {
+    calls: [],
+    rpc(name, args) {
+      rpcs.push([name, args]);
+      return Promise.resolve({ data: { lesson_id: "qubits/intro", module_id: "qubits", status: "completed", time_spent_s: 15, completed_at: "t1", updated_at: "t2" }, error: null });
+    },
+    from() { throw new Error("no select-then-upsert"); },
+  };
+  const out = await createSupabaseStore(client).upsertLessonProgress(U1, "qubits/intro", "started", 5);
+  assert.deepEqual(rpcs, [["record_lesson_progress", { p_user: U1, p_lesson: "qubits/intro", p_status: "started", p_time: 5 }]]);
+  assert.deepEqual(out, { lessonId: "qubits/intro", moduleId: "qubits", status: "completed", timeSpentS: 15, completedAt: "t1", updatedAt: "t2" });
+});
+
+test("bumpQbraidUsage calls the rpc and returns its boolean", async () => {
+  const rpcs = [];
+  const client = { rpc(name, args) { rpcs.push([name, args]); return Promise.resolve({ data: false, error: null }); } };
+  assert.equal(await createSupabaseStore(client).bumpQbraidUsage("2026-12-11", 20), false);
+  assert.deepEqual(rpcs, [["bump_qbraid_usage", { p_day: "2026-12-11", p_limit: 20 }]]);
+});
+
+test("memory bumpQbraidUsage stops at the limit", async () => {
+  const s = mem();
+  assert.equal(await s.bumpQbraidUsage("d", 2), true);
+  assert.equal(await s.bumpQbraidUsage("d", 2), true);
+  assert.equal(await s.bumpQbraidUsage("d", 2), false);
+  assert.equal(await s.bumpQbraidUsage("d2", 2), true);
+});
+
+test("listActivityForUsers chunks 101 users into 2 chunks of 3 queries", async () => {
+  const client = fakeClient(() => ({ data: [], error: null }));
+  const ids = Array.from({ length: 101 }, (_, i) => `u${i}`);
+  const out = await createSupabaseStore(client).listActivityForUsers(ids);
+  assert.equal(client.calls.length, 6);
+  const sizes = client.calls.map((q) => q.ops.find((o) => o[0] === "in")[2].length);
+  assert.deepEqual(sizes, [100, 100, 100, 1, 1, 1]);
+  assert.deepEqual(client.calls.slice(0, 3).map((q) => q.table).sort(), ["challenge_submissions", "lesson_progress", "quiz_attempts"]);
+  assert.equal(out.size, 101);
+  assert.deepEqual(out.get("u0"), { lessons: [], quizAttempts: [], submissions: [] });
+  assert.equal((await createSupabaseStore(fakeClient(() => ({ data: [], error: null }))).listActivityForUsers([])).size, 0);
+});
+
+test("listActivityForUsers groups rows by user", async () => {
+  const client = fakeClient((q) => {
+    if (q.table === "lesson_progress") return { data: [{ user_id: "a", lesson_id: "m/l", module_id: "m", status: "started", time_spent_s: 1, completed_at: null, updated_at: "t" }], error: null };
+    if (q.table === "quiz_attempts") return { data: [{ id: "q", user_id: "b", quiz_id: "m", module_id: "m", score: "0.5", correct: 1, total: 2, created_at: "t" }], error: null };
+    return { data: [], error: null };
+  });
+  const out = await createSupabaseStore(client).listActivityForUsers(["a", "b"]);
+  assert.equal(out.get("a").lessons[0].lessonId, "m/l");
+  assert.equal(out.get("b").quizAttempts[0].score, 0.5);
+  assert.equal(out.get("a").quizAttempts.length, 0);
+});
+
+test("memory upsertLessonProgress: overlapping calls keep completed and sum time", async () => {
+  const s = mem();
+  await Promise.all([
+    s.upsertLessonProgress(U1, "qubits/intro", "completed", 5),
+    s.upsertLessonProgress(U1, "qubits/intro", "started", 7),
+  ]);
+  const [p] = await s.listLessonProgress(U1);
+  assert.equal(p.status, "completed");
+  assert.equal(p.timeSpentS, 12);
+  assert.ok(p.completedAt);
+});
+
+test("memory listActivityForUsers returns per-user activity", async () => {
+  const s = mem();
+  await s.upsertLessonProgress(U1, "qubits/intro", "started", 1);
+  await s.insertQuizAttempt({ userId: U1, quizId: "qubits", moduleId: "qubits", score: 1, correct: 1, total: 1, answers: {} });
+  const out = await s.listActivityForUsers([U1, U2]);
+  assert.equal(out.get(U1).lessons.length, 1);
+  assert.equal(out.get(U1).quizAttempts.length, 1);
+  assert.deepEqual(out.get(U2), { lessons: [], quizAttempts: [], submissions: [] });
+});

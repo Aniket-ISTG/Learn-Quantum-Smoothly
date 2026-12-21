@@ -95,7 +95,7 @@ export function ResizeHandle({ label }: { label: string }) {
     <Separator
       aria-label={label}
       className={cn(
-        "group relative flex shrink-0 items-center justify-center bg-line outline-none",
+        "group relative flex shrink-0 items-center justify-center bg-line",
         "aria-[orientation=vertical]:w-px aria-[orientation=horizontal]:h-px",
         "data-[separator=hover]:bg-accent data-[separator=active]:bg-accent",
         "focus-visible:bg-accent",

@@ -10,9 +10,11 @@ import { EmptyState, ErrorState, Skeleton, Spinner } from "@/components/ui/state
 import { AmplitudeTable } from "./amplitude-table";
 import { BlochPanel } from "./bloch-panel";
 import { ProbabilityHistogram } from "./probability-histogram";
+import { formatPercent } from "./display-size";
 import { diffResults, headerLabel, partitionRows } from "./results-diff";
 
 const HIGHLIGHT_MS = 2500;
+const MAX_OUTCOMES = 64;
 const SECTION = "text-small text-ink-2";
 
 interface Tracked {
@@ -30,7 +32,9 @@ function Shell({ right, children }: { right?: ReactNode; children: ReactNode }) 
     >
       <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
         <h2 className="text-small text-ink-2">Results</h2>
-        {right}
+        <span aria-live="polite" className="flex items-center">
+          {right}
+        </span>
       </header>
       {children}
     </section>
@@ -132,7 +136,8 @@ export function ResultsPanel({ view, isEmpty, qubits }: ResultsPanelProps) {
   const changedAmps = new Set<number>(
     highlight ? diff.rows.filter((r) => r.ampChanged).map((r) => r.index) : [],
   );
-  const outcomes = Object.entries(data.measurementDistribution);
+  const allOutcomes = Object.entries(data.measurementDistribution);
+  const outcomes = allOutcomes.slice(0, MAX_OUTCOMES);
   const measuredLabel = data.measuredWires.map((w) => `q${w}`).join(", ");
 
   return (
@@ -147,7 +152,6 @@ export function ResultsPanel({ view, isEmpty, qubits }: ResultsPanelProps) {
     >
       <div
         aria-busy={loading}
-        aria-live="polite"
         className={cn("transition-opacity duration-150 ease-out", loading && "opacity-60")}
       >
         <div className="p-4">
@@ -181,11 +185,16 @@ export function ResultsPanel({ view, isEmpty, qubits }: ResultsPanelProps) {
                     />
                   </div>
                   <span className="w-14 shrink-0 text-right font-mono text-meta tabular-nums text-ink">
-                    {(p * 100).toFixed(1)}%
+                    {formatPercent(p)}
                   </span>
                 </li>
               ))}
             </ul>
+            {allOutcomes.length > MAX_OUTCOMES && (
+              <p className="mt-3 font-mono text-meta tabular-nums text-ink-3">
+                {`Showing ${MAX_OUTCOMES} of ${allOutcomes.length}`}
+              </p>
+            )}
             <p className="mt-3 text-meta text-ink-3">
               {`Measured qubits ${measuredLabel} (highest qubit leftmost)`}
             </p>

@@ -173,3 +173,15 @@ test("every fixture round-trips through toQasm and fromQasm", () => {
     });
   }
 });
+
+test("leading empty statements are INVALID_QASM, never a TypeError", () => {
+  fails(";", "INVALID_QASM", 1);
+  fails(";OPENQASM 2.0;", "INVALID_QASM", 1);
+  fails("\n;\nOPENQASM 2.0;", "INVALID_QASM", 2);
+});
+
+test("inherited Object.prototype names are unknown gates", () => {
+  for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
+    fails(`${HEAD}qreg q[1];\n${name} q[0];`, "UNSUPPORTED_QASM", 4);
+  }
+});

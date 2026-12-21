@@ -7,11 +7,33 @@ const { HttpError, CODES } = require("../lib/http");
 const { requireStore } = require("../lib/router");
 const { QUIZZES } = require("../content/quizzes");
 const { publicQuiz, gradeQuiz } = require("../grading/quiz");
+const { recordAnswers } = require("../lib/review");
 
 function findQuiz(id) {
   const quiz = QUIZZES.find((q) => q.id === id);
   if (!quiz) throw new HttpError(CODES.NOT_FOUND, "Quiz not found.");
   return quiz;
+}
+
+/**
+ * Feed a saved attempt into spaced review (source "quiz"). Best effort: the attempt is already stored,
+ * so a review failure is logged and the response carries empty review fields.
+ */
+async function recordReview(store, userId, quiz, graded, attemptId) {
+  const empty = { missedConcepts: [], review: [] };
+  if (typeof store.listReviewStates !== "function" || typeof store.saveReview !== "function") return empty;
+  try {
+    const { missedConcepts, updates } = await recordAnswers(store, userId, {
+      answers: graded.results.map((r) => ({ key: `${quiz.id}/${r.questionId}`, concepts: r.concepts, correct: r.correct })),
+      source: "quiz",
+      sourceId: attemptId,
+      now: new Date(),
+    });
+    return { missedConcepts, review: updates };
+  } catch (err) {
+    console.error("Review update failed for a quiz attempt:", err && err.message);
+    return empty;
+  }
 }
 
 /** @type {Route[]} */
@@ -56,9 +78,13 @@ const routes = [
         answers: body.answers,
         results: graded.results,
       });
+      const { missedConcepts, review } = await recordReview(store, ctx.user.id, quiz, graded, saved.id);
       return {
         status: 200,
-        body: { attemptId: saved.id, score: graded.score, correct: graded.correct, total: graded.total, results: graded.results },
+        body: {
+          attemptId: saved.id, score: graded.score, correct: graded.correct, total: graded.total,
+          results: graded.results, missedConcepts, review,
+        },
       };
     },
   },

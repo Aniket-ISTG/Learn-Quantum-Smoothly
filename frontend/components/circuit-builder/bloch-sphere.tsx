@@ -13,7 +13,7 @@ export function BlochSphere({ vector, size = 120, label, measured = false }: Blo
   const s = size;
   const c = s / 2;
   const compact = s < 80;
-  const r = (compact ? 0.44 : 0.3) * s;
+  const r = 0.4 * s;
   const project = (x: number, y: number, z: number): [number, number] => [
     c + r * (y - 0.45 * x),
     c + r * (0.3 * x - z),

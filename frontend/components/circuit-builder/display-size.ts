@@ -35,3 +35,32 @@ export function displayWidth(gate: GateKey, span: number): number | null {
   if (gate === "Amps") return ampsLayout(span).width;
   return null;
 }
+
+/** One decimal percent; nonzero values under 0.05% print as "<0.1%". */
+export function formatPercent(p: number): string {
+  if (!Number.isFinite(p) || p <= 0) return "0.0%";
+  const v = p * 100;
+  if (v < 0.05) return "<0.1%";
+  return `${v.toFixed(1)}%`;
+}
+
+export interface ChanceLayout {
+  mode: "box" | "rows" | "bars";
+  rows: number;
+  height: number;
+  rowHeight: number;
+  showPercent: boolean;
+}
+
+/**
+ * Chance display: span 1 is a filled box, spans 2-3 one row per outcome,
+ * wider spans bars only. The percent is dropped once a row is under 14px.
+ */
+export function chanceLayout(span: number): ChanceLayout {
+  const n = Math.max(1, span);
+  const rows = 2 ** n;
+  const height = n * ROW_PX - 8;
+  const rowHeight = height / rows;
+  const mode = n === 1 ? "box" : n <= 3 ? "rows" : "bars";
+  return { mode, rows, height, rowHeight, showPercent: mode === "box" || (mode === "rows" && rowHeight >= 14) };
+}

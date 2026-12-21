@@ -104,6 +104,18 @@ function requireExecutor(ctx) {
   return ex;
 }
 
+/** Daily qBraid job cap: one slot per qbraid run or compare entry. No store, no check. */
+async function reserveQbraidSlot(ctx) {
+  const store = ctx.deps && ctx.deps.store;
+  if (!store || typeof store.bumpQbraidUsage !== "function") return;
+  const cap = Number(process.env.QBRAID_DAILY_JOB_CAP);
+  const limit = Number.isFinite(cap) && cap > 0 ? cap : 50;
+  const day = new Date().toISOString().slice(0, 10);
+  if (!(await store.bumpQbraidUsage(day, limit))) {
+    throw new HttpError(CODES.QUOTA_EXCEEDED, "The daily qBraid job limit has been reached. Try again tomorrow.");
+  }
+}
+
 const asString = (v) => (typeof v === "string" ? v : "");
 
 function codeResult(source, raw, cellOffsets) {
@@ -249,6 +261,7 @@ const routes = [
 
       const prepared = prepareCircuit(source);
       const executor = requireExecutor(ctx);
+      if (backend === "qbraid") await reserveQbraidSlot(ctx);
       const result = await runPrepared(executor, prepared, { backend, shots, seed, deviceId });
       return { status: 200, body: result };
     },
@@ -277,14 +290,23 @@ const routes = [
       const prepared = prepareCircuit(source);
       const executor = requireExecutor(ctx);
 
+      if (backends.includes("qbraid")) await reserveQbraidSlot(ctx);
+
       const results = [];
+      let unavailable = null;
       for (const backend of backends) {
+        if (unavailable) {
+          results.push({ backend, ok: false, error: unavailable });
+          continue;
+        }
         try {
           const result = await runPrepared(executor, prepared, { backend, shots, seed, deviceId });
           results.push({ backend, ok: true, result });
         } catch (err) {
           if (err instanceof HttpError && err.code === CODES.EXECUTOR_NOT_CONFIGURED) throw err;
-          results.push({ backend, ok: false, error: errorBodyOf(err) });
+          const error = errorBodyOf(err);
+          if (error.code === CODES.EXECUTOR_UNAVAILABLE) unavailable = error;
+          results.push({ backend, ok: false, error });
         }
       }
 

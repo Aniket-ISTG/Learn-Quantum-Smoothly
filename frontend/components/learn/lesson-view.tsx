@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lessonHref, lessonsOfModule, moduleById } from "@/content/curriculum";
 import { getLesson, nextLesson, prevLesson } from "@/content/index";
 import type { Lesson, LessonId } from "@/content/types";
 import { api } from "@/lib/api";
+import { emitKetEvent } from "@/lib/ket/events";
 import { useResource } from "@/lib/api/use-resource";
 import { clearTutorContext, openTutor, publishTutorContext } from "@/lib/ai/tutor-context";
 import { cn } from "@/lib/ui/cn";
@@ -91,6 +93,7 @@ function useSelectionAsk(articleRef: React.RefObject<HTMLElement | null>) {
 
 export function LessonView({ lessonId }: { lessonId: LessonId }) {
   const lesson = getLesson(lessonId.split("/")[0], lessonId.slice(lessonId.indexOf("/") + 1));
+  const router = useRouter();
   const progress = useResource("progress", () => api.progress.list());
   const [completed, setCompleted] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
@@ -143,6 +146,8 @@ export function LessonView({ lessonId }: { lessonId: LessonId }) {
         reported.current = total;
         setUnsaved(false);
         progress.reload();
+        emitKetEvent({ type: "lesson-finished", lessonId, title: lesson?.title ?? lessonId });
+        emitKetEvent({ type: "activity", kind: "lesson" });
       })
       .catch(() => setUnsaved(true));
     setCompleted(true);
@@ -196,7 +201,7 @@ export function LessonView({ lessonId }: { lessonId: LessonId }) {
             aria-label="Jump to lesson"
             value={lessonId}
             onChange={(e) => {
-              window.location.assign(lessonHref(e.target.value));
+              router.push(lessonHref(e.target.value));
             }}
           >
             {siblings.map((l) => (
@@ -229,9 +234,14 @@ export function LessonView({ lessonId }: { lessonId: LessonId }) {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
+                    const total = elapsedS();
+                    const delta = Math.max(0, total - reported.current);
                     api.progress
-                      .lesson({ lessonId, status: isDone ? "completed" : "started", timeSpentS: isDone ? elapsedS() : undefined })
-                      .then(() => setUnsaved(false))
+                      .lesson({ lessonId, status: isDone ? "completed" : "started", timeSpentS: isDone ? delta : undefined })
+                      .then(() => {
+                        if (isDone) reported.current = total;
+                        setUnsaved(false);
+                      })
                       .catch(() => setUnsaved(true));
                   }}
                 >
@@ -262,7 +272,7 @@ export function LessonView({ lessonId }: { lessonId: LessonId }) {
             <h2 id="check-h" className="mb-4 text-section font-medium text-ink">
               Check your understanding
             </h2>
-            <CheckQuiz questions={lesson.check} onAllCorrect={complete} />
+            <CheckQuiz questions={lesson.check} onAllCorrect={complete} lessonId={lessonId} />
           </section>
         )}
 

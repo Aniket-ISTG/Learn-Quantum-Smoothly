@@ -52,7 +52,7 @@ function splitStatements(tokens, lastLine) {
   const out = [];
   let cur = [];
   for (const tk of tokens) {
-    if (tk.v === ";" && tk.t === "p") { out.push(cur); cur = []; } else cur.push(tk);
+    if (tk.v === ";" && tk.t === "p") { cur.line = tk.line; out.push(cur); cur = []; } else cur.push(tk);
   }
   if (cur.length) throw invalid('Missing ";" at end of statement.', cur[cur.length - 1].line || lastLine);
   return out;
@@ -119,8 +119,8 @@ function fromQasm(text) {
   const statements = splitStatements(tokens, lastLine);
 
   const head = statements[0];
-  if (!head || head[0].t !== "id" || head[0].v !== "OPENQASM") {
-    throw invalid('Program must start with "OPENQASM 2.0;".', head ? head[0].line : 1);
+  if (!head || !head.length || head[0].t !== "id" || head[0].v !== "OPENQASM") {
+    throw invalid('Program must start with "OPENQASM 2.0;".', head ? (head.length ? head[0].line : head.line) : 1);
   }
   if (head.length !== 2 || head[1].t !== "num") throw invalid("Malformed OPENQASM header.", head[0].line);
   if (head[1].v !== "2.0" && head[1].v !== "2") throw unsupported(`OPENQASM ${head[1].v} is not supported; use 2.0.`, head[0].line);
@@ -238,7 +238,7 @@ function fromQasm(text) {
       continue;
     }
 
-    const gate = GATES[kw];
+    const gate = Object.prototype.hasOwnProperty.call(GATES, kw) ? GATES[kw] : undefined;
     if (!gate) throw unsupported(`Gate "${kw}" is not supported.`, line);
 
     let pos = 1;

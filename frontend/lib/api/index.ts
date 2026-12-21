@@ -12,17 +12,27 @@ import type {
   AnalyzeResponse,
   BackendsResponse,
   ChallengeDetail,
+  ChallengeDetailV4,
   ChallengeSubmission,
+  ChallengeSubmissionV4,
   ChallengeSummary,
+  ChallengeSummaryV4,
   ChatMessage,
   ClassAnalytics,
+  ClassPost,
+  ClassPostCreate,
   ClassSummary,
+  Comment,
+  CompanionState,
   CompareRequest,
   CompareResponse,
+  ConceptsResponse,
   DebugRequest,
   DebugResponse,
   ExportRequest,
   ExportResponse,
+  GenerateCodeRequest,
+  GenerateCodeResponse,
   ImportRequest,
   ImportResponse,
   LearnerAnalytics,
@@ -30,21 +40,39 @@ import type {
   LessonProgressUpdate,
   Me,
   OptimizeResponse,
+  PracticeAnswerResult,
+  PracticeCreate,
+  PracticeSet,
+  PracticeSetSummary,
+  PracticeResult,
+  QuestionKey,
   Quiz,
   QuizAnswers,
   QuizAttemptResult,
   QuizSummary,
   Recommendations,
   RecommendationsRequest,
+  ReviewsResponse,
+  RoomDetail,
+  RoomSummary,
   RunRequest,
   RunResult,
+  Settings,
+  SettingsPatch,
+  ShareCreate,
+  ShareSummary,
+  SharedSnapshot,
+  SkillMapResponse,
+  StudyPlan,
   SubmissionResult,
+  SubmissionResultV4,
   TutorContext,
 } from "./types";
 
 const AI_TIMEOUT_MS = 60000;
 const RUN_TIMEOUT_MS = 190000;
 const COMPARE_TIMEOUT_MS = 400000;
+const CODEGEN_TIMEOUT_MS = 300000;
 
 const enc = encodeURIComponent;
 
@@ -208,6 +236,133 @@ export const api = {
         timeoutMs: RUN_TIMEOUT_MS,
       }),
   },
+  challengesV4: {
+    list: () => request<{ challenges: ChallengeSummaryV4[] }>("/api/challenges"),
+    get: (id: string) =>
+      request<{ challenge: ChallengeDetailV4 }>(`/api/challenges/${enc(id)}`),
+    submit: (id: string, body: ChallengeSubmissionV4) =>
+      request<SubmissionResultV4>(`/api/challenges/${enc(id)}/submissions`, {
+        method: "POST",
+        body,
+        auth: true,
+        timeoutMs: RUN_TIMEOUT_MS,
+      }),
+  },
+  concepts: {
+    list: () => request<ConceptsResponse>("/api/concepts"),
+  },
+  skillMap: () => request<SkillMapResponse>("/api/skill-map", { auth: true }),
+  reviews: {
+    list: () => request<ReviewsResponse>("/api/reviews", { auth: true }),
+  },
+  practice: {
+    create: (body: PracticeCreate) =>
+      request<{ set: PracticeSet | null }>("/api/practice", {
+        method: "POST",
+        body,
+        auth: true,
+      }),
+    list: () =>
+      request<{ sets: PracticeSetSummary[] }>("/api/practice", { auth: true }),
+    get: (id: string) =>
+      request<{ set: PracticeSet; results: PracticeResult[] | null }>(
+        `/api/practice/${enc(id)}`,
+        { auth: true },
+      ),
+    answer: (id: string, answers: Record<QuestionKey, string | string[] | number>) =>
+      request<PracticeAnswerResult>(`/api/practice/${enc(id)}/answers`, {
+        method: "POST",
+        body: { answers },
+        auth: true,
+      }),
+  },
+  settings: {
+    get: () => request<{ settings: Settings }>("/api/me/settings", { auth: true }),
+    update: (patch: SettingsPatch) =>
+      request<{ settings: Settings }>("/api/me/settings", {
+        method: "PUT",
+        body: patch,
+        auth: true,
+      }),
+  },
+  companion: {
+    state: () => request<CompanionState>("/api/companion/state", { auth: true }),
+  },
+  studyPlan: {
+    generate: (body: { goal?: string; minutesPerDay?: number }) =>
+      request<{ plan: StudyPlan }>("/api/ai/study-plan", {
+        method: "POST",
+        body,
+        auth: true,
+        timeoutMs: AI_TIMEOUT_MS,
+      }),
+    latest: () => request<{ plan: StudyPlan | null }>("/api/study-plan", { auth: true }),
+  },
+  shares: {
+    create: (body: ShareCreate) =>
+      request<{ share: ShareSummary }>("/api/shares", {
+        method: "POST",
+        body,
+        auth: true,
+      }),
+    list: () => request<{ shares: ShareSummary[] }>("/api/shares", { auth: true }),
+    get: (token: string) =>
+      request<{ share: SharedSnapshot }>(`/api/shares/${enc(token)}`, {
+        auth: "optional",
+      }),
+    revoke: (token: string) =>
+      request<{ revoked: boolean }>(`/api/shares/${enc(token)}`, {
+        method: "DELETE",
+        auth: true,
+      }),
+    comments: (token: string) =>
+      request<{ comments: Comment[] }>(`/api/shares/${enc(token)}/comments`, {
+        auth: true,
+      }),
+    addComment: (
+      token: string,
+      body: { body: string; anchor?: { col: number; wire: number } | null },
+    ) =>
+      request<{ comment: Comment }>(`/api/shares/${enc(token)}/comments`, {
+        method: "POST",
+        body,
+        auth: true,
+      }),
+  },
+  comments: {
+    remove: (id: string) =>
+      request<{ deleted: boolean }>(`/api/comments/${enc(id)}`, {
+        method: "DELETE",
+        auth: true,
+      }),
+  },
+  rooms: {
+    create: (body: { title: string }) =>
+      request<{ room: RoomSummary }>("/api/rooms", {
+        method: "POST",
+        body,
+        auth: true,
+      }),
+    list: () => request<{ rooms: RoomSummary[] }>("/api/rooms", { auth: true }),
+    get: (id: string) => request<RoomDetail>(`/api/rooms/${enc(id)}`, { auth: true }),
+    join: (inviteCode: string) =>
+      request<{ room: RoomSummary }>("/api/rooms/join", {
+        method: "POST",
+        body: { inviteCode },
+        auth: true,
+      }),
+    putSnapshot: (id: string, body: { baseSeq: number; state: string }) =>
+      request<{ seq: number }>(`/api/rooms/${enc(id)}/snapshot`, {
+        method: "PUT",
+        body,
+        auth: true,
+      }),
+    removeMember: (id: string, userId: string) =>
+      request<{ removed: boolean }>(
+        `/api/rooms/${enc(id)}/members/${enc(userId)}`,
+        { method: "DELETE", auth: true },
+      ),
+  },
   me: () => request<Me>("/api/me", { auth: true }),
   progress: {
     list: () =>
@@ -244,6 +399,21 @@ export const api = {
         `/api/classes/${enc(classId)}/members/${enc(userId)}`,
         { method: "DELETE", auth: true },
       ),
+    posts: (classId: string) =>
+      request<{ posts: ClassPost[] }>(`/api/classes/${enc(classId)}/posts`, {
+        auth: true,
+      }),
+    addPost: (classId: string, body: ClassPostCreate) =>
+      request<{ post: ClassPost }>(`/api/classes/${enc(classId)}/posts`, {
+        method: "POST",
+        body,
+        auth: true,
+      }),
+    removePost: (classId: string, postId: string) =>
+      request<{ deleted: boolean }>(
+        `/api/classes/${enc(classId)}/posts/${enc(postId)}`,
+        { method: "DELETE", auth: true },
+      ),
   },
   ai: {
     chat,
@@ -265,6 +435,14 @@ export const api = {
         body,
         auth: true,
         timeoutMs: AI_TIMEOUT_MS,
+      }),
+    generateCode: (body: GenerateCodeRequest, signal?: AbortSignal) =>
+      request<GenerateCodeResponse>("/api/ai/generate-code", {
+        method: "POST",
+        body,
+        auth: true,
+        timeoutMs: CODEGEN_TIMEOUT_MS,
+        signal,
       }),
     debug: (body: DebugRequest) =>
       request<DebugResponse>("/api/ai/debug", {

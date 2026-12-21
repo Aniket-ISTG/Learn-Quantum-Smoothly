@@ -4,6 +4,7 @@ import type { QuirkCircuit } from "@/lib/circuit-builder/types";
 import { cn } from "@/lib/ui/cn";
 import { Button } from "@/components/ui/button";
 import { BuilderToolbar } from "./builder-toolbar";
+import { CanvasNote } from "./canvas-note";
 import { CircuitGrid } from "./circuit-grid";
 import { DragGhost } from "./drag-ghost";
 import { GatePalette } from "./gate-palette";
@@ -28,6 +29,7 @@ export function CircuitBuilder({
 }: CircuitBuilderProps) {
   const b = useCircuitBuilder({ initialCircuit, minQubits, onChange: onCircuitChange });
   const { toolbarProps } = b;
+  const note = <CanvasNote circuit={b.circuit} error={b.view.error} />;
 
   return (
     <div className={className} onKeyDown={b.onKeyDown}>
@@ -41,8 +43,11 @@ export function CircuitBuilder({
                 <ParameterEditor {...b.paramProps} />
               </div>
             </div>
-            <div className="min-w-0 overflow-x-auto rounded-xl border border-line bg-graph">
-              <CircuitGrid {...b.gridProps} />
+            <div className="min-w-0">
+              <div className="overflow-x-auto rounded-xl border border-line bg-graph">
+                <CircuitGrid {...b.gridProps} />
+              </div>
+              {note}
             </div>
             <ResultsPanel {...b.resultsProps} />
           </div>
@@ -73,6 +78,7 @@ export function CircuitBuilder({
           <div className="mt-3 min-w-0 overflow-x-auto rounded-xl border border-line bg-graph">
             <CircuitGrid {...b.gridProps} />
           </div>
+          {note}
           <div className="mt-3">
             <ResultsPanel {...b.resultsProps} />
           </div>
