@@ -79,7 +79,7 @@ class HttpError extends Error {
 function allowedOrigins() {
   return (process.env.FRONTEND_ORIGIN || "http://localhost:3000")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, "")) // an origin never ends in "/"
     .filter(Boolean);
 }
 
